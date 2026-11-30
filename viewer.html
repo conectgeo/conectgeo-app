@@ -420,6 +420,7 @@ body.has-data .basemap-float{display:flex;}
 body.mode-sat .basemap-float{display:flex;}
 /* v36: aba própria de Coletas pontuais (sub-modo da Satélite) */
 body.mode-sat:not(.mode-cp) #sec-sat-coletas{display:none!important;}
+body.mode-cp #sat-labels-row{display:none!important;}
 body.mode-cp #sec-sat-zonas,body.mode-cp #sec-sat-pontos,body.mode-cp #sec-sat-exportar{display:none!important;}
 .base-btn{padding:7px 12px;background:transparent;border:1.5px solid transparent;border-radius:7px;font-size:11px;color:var(--muted);cursor:pointer;transition:.15s;font-family:var(--f);white-space:nowrap;}
 .base-btn:hover{color:var(--accent2);}
@@ -1049,6 +1050,8 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <div id="cp-ativa" style="display:none;">
       <div id="cp-resumo" style="font-size:11px;color:var(--muted);margin-bottom:6px;"></div>
       <div class="invert-row" style="margin-top:0;"><span class="label">Mostrar esta coleta</span><div class="toggle on" id="cp-mostrar" onclick="cpMostrarToggle()"></div></div>
+      <div class="invert-row" id="cp-zonas-row"><span class="label">Mostrar zonas</span><div class="toggle" id="cp-ver-zonas" onclick="cpVerZonasToggle()"></div></div>
+      <div class="invert-row" id="cp-rotulos-row"><span class="label">Mostrar rótulos das zonas</span><div class="toggle" id="cp-ver-rotulos" onclick="cpVerRotulosToggle()"></div></div>
       <div style="font-size:10.5px;font-weight:700;margin:8px 0 4px;">Pontos livres</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" id="cp-btn-clicar" onclick="cpPontoClicar()" class="satz-btn" title="Cada clique no mapa adiciona um ponto">📍 Clicar no mapa</button>
@@ -6907,6 +6910,8 @@ async function carregarSatCapturas(){
     temOutraVersao = !!(d && d.tem_outra_versao);
   }catch(e){ console.warn('[sat] não consegui listar capturas:', e); S.sat.capturas=[]; }
   S.sat.temOutraVersao=temOutraVersao;
+  // v37: ao abrir um talhão, as imagens de Coletas pontuais recomeçam vazias e o catálogo carregado é o da aba Satélite.
+  try{ if(typeof CP!=='undefined'){ CP._imgCp=null; CP._imgSat=null; if(document.body.classList.contains('mode-cp')){ CP._imgSat={capturas:S.sat.capturas,atual:null,overlay:null}; S.sat.capturas=[]; S.sat.atual=null; } } }catch(e){}
 
   // FIX: Ao abrir o talhão, reseta o relógio de 24h em TODAS as capturas
   // deste talhão (não só na que vai ser renderizada). Sem isso, o consultor
@@ -13937,12 +13942,12 @@ function cpDesenhar(){
   if(!S.map)return;
   if(!CP.grupo)CP.grupo=L.layerGroup();
   CP.grupo.clearLayers();
-  const naSat=document.body.classList.contains('mode-sat');
+  const naSat=document.body.classList.contains('mode-cp');
   try{_cpRefDesenhar();}catch(e){console.warn('[coletas pontuais] referência:',e);}
   if(!naSat){try{S.map.removeLayer(CP.grupo);}catch(e){}return;}
   if(!S.map.hasLayer(CP.grupo))CP.grupo.addTo(S.map);
   CP.campanhas.forEach(c=>{
-    if(c.oculta)return;const cor=c.cor||'#7b3fe4',at=c.id===CP.ativa;
+    if(c.oculta||c.id!==CP.ativa)return;const cor=c.cor||'#7b3fe4',at=c.id===CP.ativa;
     c.micro.forEach(m=>{
       L.geoJSON(m.geometry,{style:{color:cor,weight:at?2.5:1.5,fillColor:cor,fillOpacity:.18,dashArray:'4 3'}}).addTo(CP.grupo);
       (m.sub||[]).forEach(s=>L.circleMarker([s[1],s[0]],{radius:3,color:'#fff',weight:1,fillColor:cor,fillOpacity:1}).addTo(CP.grupo));
@@ -13966,6 +13971,7 @@ function cpAtualizarUI(){
     const r=document.getElementById('cp-resumo');
     if(r)r.textContent=({foliar:'Foliar',tecido:'Tecido',pragas:'Pragas e doenças',outro:'Outro'}[c.tipo]||c.tipo)+(c.data?' · '+c.data.split('-').reverse().join('/'):'')+(c.estadio?' · '+c.estadio:'')+(c.usarZonas?' · sobre as zonas':' · sobre o perímetro')+' — '+c.pontos.length+' ponto(s), '+c.micro.length+' micro zona(s)';
     const t=document.getElementById('cp-mostrar');if(t)t.classList.toggle('on',!c.oculta);
+    _cpVer(c);const tz=document.getElementById('cp-ver-zonas');if(tz)tz.classList.toggle('on',!!c.verZonas);const tr=document.getElementById('cp-ver-rotulos');if(tr)tr.classList.toggle('on',!!c.verRotulos);
     const l=document.getElementById('cp-lista');
     if(l){const it=c.pontos.map(p=>({o:p,k:'p'})).concat(c.micro.map(m=>({o:m,k:'m'}))).sort((a,b)=>(a.o.n||0)-(b.o.n||0));
       l.innerHTML=it.length?it.map(x=>'<div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;"><b style="color:'+_cpEsc(c.cor)+'">'+_cpEsc(x.o.rotulo)+'</b><span style="flex:1;color:var(--muted)">'+_cpEsc(x.o.codigo)+' · '+(x.k==='p'?'ponto'+(x.o.classe?' ('+(x.o.classe==='fraco'?'fraco':'forte')+')':''):'micro zona, '+(x.o.sub||[]).length+' subamostras')+'</span><button type="button" onclick="cpRemover(\''+x.k+'\','+x.o.n+')" style="border:none;background:none;color:var(--danger);cursor:pointer;font-weight:700">✕</button></div>').join(''):'<div style="color:var(--muted)">Sem pontos ainda.</div>';}
@@ -13982,6 +13988,9 @@ function cpNovaCriar(){
   CP.campanhas.push(c);CP.ativa=c.id;CP.hist=[];CP.sujo=true;cpNovaCancelar();
   _cpStatus('Coleta criada. Adicione pontos ou micro zonas e depois salve.');cpAtualizarUI();
 }
+function _cpVer(c){if(c&&c.verZonas==null)c.verZonas=!!c.usarZonas;if(c&&c.verRotulos==null)c.verRotulos=!!c.usarZonas;return c;}
+function cpVerZonasToggle(){const c=_cpVer(_cpCamp());if(!c)return;c.verZonas=!c.verZonas;if(!c.verZonas)c.verRotulos=false;cpAtualizarUI();}
+function cpVerRotulosToggle(){const c=_cpVer(_cpCamp());if(!c)return;c.verRotulos=!c.verRotulos;if(c.verRotulos)c.verZonas=true;cpAtualizarUI();}
 function cpSelecionar(id){cpPararClique();CP.ativa=id||null;CP.hist=[];cpAtualizarUI();}
 function cpMostrarToggle(){const c=_cpCamp();if(!c)return;c.oculta=!c.oculta;cpAtualizarUI();}
 function cpPararClique(){if(CP.clickFn&&S.map)S.map.off('click',CP.clickFn);CP.clickFn=null;CP.clicando=false;}
@@ -14091,9 +14100,31 @@ async function cpCarregar(){
 })();
 
 // ═══ v36: aba "Coletas pontuais" — mapa limpo: só perímetro ou zonas numeradas (sem pontos de solo) ═══
+function _cpSelImagens(){
+  const sel=document.getElementById('sel-sat-data'); if(!sel) return;
+  sel.innerHTML=S.sat.capturas.map((c,i)=>{
+    if(c.rotulo) return '<option value="'+i+'">'+_cpEsc(c.rotulo)+'</option>';
+    const [a,m,dd]=String(c.data).split('-');
+    const nuv=(c.nuvem==null)?'':' · '+Math.round(c.nuvem)+'% nuvem';
+    return '<option value="'+i+'">'+dd+'/'+m+'/'+a+nuv+'</option>';
+  }).join('');
+  if(S.sat.atual!=null&&S.sat.atual>=0) sel.value=String(S.sat.atual);
+}
+function _cpTrocarImagens(paraCp){
+  if(!S.sat||!S.map) return;
+  const de=paraCp?'_imgSat':'_imgCp', para=paraCp?'_imgCp':'_imgSat';
+  if(S.sat.overlay){ try{S.map.removeLayer(S.sat.overlay);}catch(e){} }
+  CP[de]={capturas:S.sat.capturas||[],atual:S.sat.atual,overlay:S.sat.overlay||null};
+  const o=CP[para]||{capturas:[],atual:null,overlay:null};
+  S.sat.capturas=o.capturas; S.sat.atual=o.atual; S.sat.overlay=o.overlay;
+  S.sat._renderSeq=(S.sat._renderSeq||0)+1;
+  if(S.sat.overlay&&!S.sat._ocultoManual){ try{S.sat.overlay.addTo(S.map);}catch(e){} }
+  _cpSelImagens();
+}
 function cpAbrirAba(){
   window._cpEntrando=true;
   try{ setMapMode('satelite'); } finally { window._cpEntrando=false; }
+  if(!document.body.classList.contains('mode-cp')) _cpTrocarImagens(true);
   document.body.classList.add('mode-cp');
   const bs=document.getElementById('mode-satelite'); if(bs) bs.classList.remove('active');
   const bc=document.getElementById('mode-coletas'); if(bc) bc.classList.add('active');
@@ -14104,6 +14135,7 @@ function cpSairAba(){
   if(typeof document==='undefined'||!document.body.classList.contains('mode-cp')) return;
   cpPararClique();
   document.body.classList.remove('mode-cp');
+  _cpTrocarImagens(false);
   const bc=document.getElementById('mode-coletas'); if(bc) bc.classList.remove('active');
   if(CP.ref&&S.map){ try{S.map.removeLayer(CP.ref);}catch(e){} }
 }
@@ -14121,11 +14153,13 @@ function _cpRefDesenhar(){
   _cpOcultarCamadasSolo();
   const c=_cpCamp(), g=L.layerGroup();
   const zonas=S.geoData&&S.geoData.features&&S.geoData.features.length?S.geoData:null;
-  if(c&&c.usarZonas&&zonas){
+  _cpVer(c);
+  if(c&&c.verZonas&&zonas){
     const fields=S.geoFields||Object.keys(zonas.features[0].properties||{});
     const campo=_pickZoneField(fields,_amostraProps(zonas.features,8));
     L.geoJSON(zonas,{style:{fillOpacity:0,color:'#000000',weight:1.4,opacity:.85},interactive:false}).addTo(g);
     zonas.features.forEach(f=>{
+      if(!c.verRotulos) return;
       const nome=campo?String((f.properties||{})[campo]??'').trim():''; if(!nome||!f.geometry) return;
       try{ const pt=turf.pointOnFeature(f).geometry.coordinates;
         L.marker([pt[1],pt[0]],{interactive:false,icon:L.divIcon({className:'',html:'<div style="background:rgba(0,0,0,.75);color:#fff;font:700 11px sans-serif;padding:1px 5px;border-radius:4px;transform:translate(-50%,-50%);display:inline-block;white-space:nowrap">'+_cpEsc(nome)+'</div>'})}).addTo(g);
@@ -14133,7 +14167,7 @@ function _cpRefDesenhar(){
     });
   } else {
     const p=_cpPerimetro();
-    if(p) L.geoJSON(p,{style:{color:'#e0392b',weight:3,fillOpacity:0},interactive:false}).addTo(g);
+    if(p) L.geoJSON(p,{style:{color:'#000000',weight:3,fillOpacity:0},interactive:false}).addTo(g);
   }
   g.addTo(S.map); CP.ref=g;
   try{ g.eachLayer(l=>{ if(l.bringToBack) l.bringToBack(); }); }catch(e){}
