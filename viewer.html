@@ -933,8 +933,15 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <!-- Configurações do gerador automático (SÓ aparece no modo Automático) -->
     <div id="pontos-config-auto" style="background:var(--panel);border-radius:8px;padding:9px;margin-bottom:8px;font-size:11px;">
       <div style="display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;">
-        <label>Pontos por zona:</label>
+        <label>Quantidade:</label>
+        <select id="pontos-qtd-modo" autocomplete="off" onchange="_pontosQtdModoUI()" title="Fixa: o mesmo número em todas as zonas. Por hectare: zonas maiores recebem mais pontos." style="padding:4px;border:1px solid var(--border);border-radius:5px;font-size:11px;">
+          <option value="zona">Fixa por zona</option>
+          <option value="ha">Por hectare</option>
+        </select>
+        <label id="pontos-por-zona-lbl">Pontos por zona:</label>
         <input type="number" id="pontos-por-zona" value="10" min="1" max="500" style="width:60px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;text-align:right;">
+        <label id="pontos-por-ha-lbl" style="display:none;">Pontos por hectare:</label>
+        <input type="number" id="pontos-por-ha" value="1" min="0.01" max="50" step="0.1" style="display:none;width:60px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;text-align:right;">
         <label>Distância da borda (m):</label>
         <input type="number" id="pontos-buffer" value="5" min="0" max="200" step="0.5" style="width:60px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;text-align:right;">
         <label>Espaçamento mínimo (m):</label>
@@ -1008,10 +1015,10 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
 
       <div class="dl-grupo" id="dl-grupo-indice">
         <div class="dl-titulo">Índice</div>
-        <label class="dl-opt"><input type="radio" name="dl-indice" value="evi" checked> <span>EVI — Biomassa</span></label>
-        <label class="dl-opt"><input type="radio" name="dl-indice" value="ndmi"> <span>NDMI — Umidade na planta</span></label>
+        <label class="dl-opt"><input type="radio" name="dl-indice" value="evi" checked> <span id="dl-lbl-evi">EVI — Biomassa</span></label>
+        <label class="dl-opt" id="dl-opt-ndmi"><input type="radio" name="dl-indice" value="ndmi"> <span>NDMI — Umidade na planta</span></label>
         <label class="dl-opt"><input type="radio" name="dl-indice" value="rgb"> <span>RGB — Cor natural</span></label>
-        <label class="dl-opt"><input type="radio" name="dl-indice" value="todos"> <span><b>Os três</b> (EVI + NDMI + RGB)</span></label>
+        <label class="dl-opt"><input type="radio" name="dl-indice" value="todos"> <span id="dl-lbl-todos"><b>Os três</b> (EVI + NDMI + RGB)</span></label>
         <div id="dl-indice-nota" style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.45;"></div>
       </div>
 
@@ -6487,7 +6494,22 @@ function _satCalCorPorNuvem(nuvem){
   return lerpColor(['#2e7dd6','#f6990d','#e0392b'], t);
 }
 
+// Aviso quando existe um perímetro desenhado e ainda NÃO salvo: as buscas
+// usam o perímetro salvo (_satPerimetroBuscaPayload). Limitado a um aviso
+// a cada 10 s para não repetir ao alternar entre calendário e Média de Safras.
+function _satAvisoPerimetroNaoSalvo(){
+  if(!(S.satZonasAuto&&S.satZonasAuto.perimetroSujo)) return;
+  const agora=Date.now();
+  if(S.sat._avisoPerimAt && agora-S.sat._avisoPerimAt<10000) return;
+  S.sat._avisoPerimAt=agora;
+  const temSalvo=!!(S.modeloB&&S.modeloB.perimetro&&S.modeloB.perimetro.features&&S.modeloB.perimetro.features.length);
+  toast(temSalvo
+    ? 'O perímetro desenhado ainda não foi salvo. As buscas usam o perímetro salvo — clique em “Salvar perímetro” para usar a nova área.'
+    : 'O perímetro desenhado ainda não foi salvo. Clique em “Salvar perímetro” para usá-lo nas buscas de imagens.','wrn',8000);
+}
+
 function satCalAbrir(){
+  if(!S.satCal.modoSelecao) _satAvisoPerimetroNaoSalvo();
   const hoje=new Date();
   S.satCal.ano=hoje.getUTCFullYear();
   S.satCal.mes=hoje.getUTCMonth()+1;
@@ -6706,6 +6728,7 @@ function _smISO(d){ return d.toISOString().slice(0,10); }
 
 function satMediaAbrir(){
   const m=document.getElementById('sat-media-modal'); if(!m) return;
+  _satAvisoPerimetroNaoSalvo();
   const mi=document.getElementById('sm-mes-ini'), mf=document.getElementById('sm-mes-fim');
   if(mi && !mi.options.length){
     const nomes=['(sem filtro)','Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -7404,13 +7427,10 @@ function satOverlayToggle(){
 // PONTOS DE COLETA — portado do plugin QGIS "Gerador de Pontos Amostrais"
 // (K-Means + buffer da borda + ordenação por vizinho mais próximo).
 //
-// Diferenças do plugin original (Python + QGIS):
-//   • Fica tudo em WGS84 (o app é web, sem reprojeção UTM). turf.buffer com
-//     units:'meters' já faz o cálculo métrico correto.
-//   • Usa turf.booleanPointInPolygon pra validar candidatos, e turf.distance
-//     (units:'meters') pra achar o vizinho mais próximo.
-//   • K-Means em coordenadas geográficas: para talhões de até ~50 km²
-//     (praticamente todos), a distorção é <0.1% da área — imperceptível.
+// Como o plugin original: cada zona é projetada para UTM (metros planos);
+// candidatos, K-Means, espaçamento e ordenação rodam em UTM e os pontos
+// voltam para WGS84 no fim. O afastamento da borda usa turf.buffer em metros.
+// Quantidade por zona: fixa, ou proporcional à área (pontos por hectare).
 //
 // Estado guardado em S.pontos = { itens:[], modoManual:false, mostrarLabels:true,
 //                                  layer, labelLayer, clickHandler }
@@ -7452,9 +7472,10 @@ function _pontosZonasFonte(){
   return [];
 }
 function _satPerimetroBuscaPayload(){
-  const p=(S.satZonasAuto&&S.satZonasAuto.perimetro&&S.satZonasAuto.perimetro.features&&S.satZonasAuto.perimetro.features.length)
-    ? S.satZonasAuto.perimetro
-    : (S.modeloB&&S.modeloB.perimetro);
+  // As buscas usam SOMENTE o perímetro SALVO (S.modeloB.perimetro). Um
+  // rascunho desenhado/editado e ainda não salvo não vai para o servidor —
+  // é o que a tela informa ("Salve para usá-lo nas buscas de imagens").
+  const p=S.modeloB&&S.modeloB.perimetro;
   if(p&&p.features&&p.features.length) return {perimetro_geojson:p};
   // Zonas importadas prontas (sem perímetro desenhado): usa o contorno delas.
   const d=_satPerimetroDasZonas();
@@ -7741,6 +7762,14 @@ function _pontosOrdenarUtm(pontos){
   return ordem;
 }
 
+// Mostra o campo certo conforme a quantidade escolhida (fixa ou por hectare).
+function _pontosQtdModoUI(){
+  const ha=((document.getElementById('pontos-qtd-modo')||{}).value==='ha');
+  [['pontos-por-zona-lbl',!ha],['pontos-por-zona',!ha],['pontos-por-ha-lbl',ha],['pontos-por-ha',ha]].forEach(([id,ver])=>{
+    const el=document.getElementById(id); if(el) el.style.display=ver?'':'none';
+  });
+}
+
 // ── Ação principal: Gerar pontos automaticamente ──
 async function pontosGerar(){
   const status=document.getElementById('pontos-status');
@@ -7753,6 +7782,14 @@ async function pontosGerar(){
   if(typeof turf==='undefined'){ toast('Biblioteca turf indisponível.','err'); return; }
 
   const nPorZona = Math.max(1, parseInt(document.getElementById('pontos-por-zona').value)||10);
+  // Quantidade: fixa por zona (padrão) ou proporcional à área (pontos/ha).
+  const qtdModo  = ((document.getElementById('pontos-qtd-modo')||{}).value==='ha') ? 'ha' : 'zona';
+  const porHa    = Math.max(0, parseFloat((document.getElementById('pontos-por-ha')||{}).value)||0);
+  if(qtdModo==='ha' && !(porHa>0)){
+    if(status) status.textContent='Informe quantos pontos por hectare (maior que zero).';
+    toast('Informe os pontos por hectare.','wrn');
+    return;
+  }
   const buffer   = Math.max(0, parseFloat(document.getElementById('pontos-buffer').value)||0);
   const espaco   = Math.max(0, parseFloat(document.getElementById('pontos-espacamento').value)||0);
   const modoNum  = (document.querySelector('input[name="pontos-num"]:checked')||{}).value || 'zona';
@@ -7773,6 +7810,7 @@ async function pontosGerar(){
 
   let seqGlobal=1;
   let totalGerados=0, zonasComProblema=[];
+  let removidosEspaco=0, zonasLimitadas=[];
 
   // Zona UTM comum a todo o talhão (usa o centro da 1ª zona como referência,
   // como o plugin faz pelo centróide do extent). Todos os pontos são gerados
@@ -7807,6 +7845,13 @@ async function pontosGerar(){
 
   for(let z=0; z<zonas.length; z++){
     const zona=zonas[z];
+    // pontos desta zona: fixo, ou área (ha) × pontos/ha — mínimo 1, máximo 500
+    let nZona=nPorZona;
+    if(qtdModo==='ha'){
+      let ha=0; try{ ha=_polyHa(zona.geometry); }catch(e){ ha=0; }
+      nZona=Math.max(1, Math.round((isFinite(ha)?ha:0)*porHa));
+      if(nZona>500){ nZona=500; zonasLimitadas.push(zona.nome); }
+    }
 
     // 1) Projeta a zona para UTM (metros planos)
     let zonaUtm=null;
@@ -7832,9 +7877,9 @@ async function pontosGerar(){
     // FIX-PTS01: sorteio no bbox conjunto, aceitando qualquer parte — densidade
     // uniforme, então cada pedaço recebe pontos proporcionais à sua área.
     const candidatos = (partsUtm&&partsUtm.length>1)
-      ? _pontosCandidatosUtmPartes(partsUtm, bboxUtm, nPorZona*100)
-      : _pontosCandidatosUtm(ringsUtm, bboxUtm, nPorZona*100);
-    if(candidatos.length < nPorZona){
+      ? _pontosCandidatosUtmPartes(partsUtm, bboxUtm, nZona*100)
+      : _pontosCandidatosUtm(ringsUtm, bboxUtm, nZona*100);
+    if(candidatos.length < nZona){
       zonasComProblema.push(zona.nome);
       if(!candidatos.length) continue;
     }
@@ -7843,7 +7888,7 @@ async function pontosGerar(){
     //    está CORRETA porque x,y já são metros — e o recálculo do centróide
     //    (mean) também fica métrico. É isso que dá a distribuição coerente
     //    dentro de cada zona, igual ao plugin.
-    const k = Math.min(nPorZona, candidatos.length);
+    const k = Math.min(nZona, candidatos.length);
     let centroidesUtm = _pontosKMeans(candidatos, k);
     // FIX-PTS02: em zonas côncavas (forma de C/anel em volta de outra zona) a
     // média de um grupo pode cair FORA da zona. Nesses casos o ponto vai para
@@ -7858,7 +7903,9 @@ async function pontosGerar(){
 
     // 5) Espaçamento mínimo (metros) — opera em UTM plano (euclidiano direto)
     if(espaco>0){
+      const antes=centroidesUtm.length;
       centroidesUtm = _pontosEspacamentoUtm(centroidesUtm, espaco);
+      removidosEspaco += antes-centroidesUtm.length;
     }
 
     // 6) Ordena por vizinho mais próximo em UTM (metros), começando pelo N
@@ -7880,8 +7927,10 @@ async function pontosGerar(){
   S.pontos._edicaoSuja=true;
   _pontosAtualizarRodape();
   if(status){
-    let msg = totalGerados+' ponto(s) gerado(s) em '+zonas.length+' zona(s).';
+    let msg = totalGerados+' ponto(s) gerado(s) em '+zonas.length+' zona(s)'+(qtdModo==='ha'?(' ('+porHa+' por ha)'):'')+'.';
     if(zonasComProblema.length) msg += ' Poucos candidatos em: '+zonasComProblema.join(', ')+'.';
+    if(removidosEspaco) msg += ' O espaçamento mínimo retirou '+removidosEspaco+' ponto(s).';
+    if(zonasLimitadas.length) msg += ' Limitado a 500 pontos em: '+zonasLimitadas.join(', ')+'.';
     status.textContent = msg;
   }
   toast(totalGerados+' pontos gerados.','ok');
@@ -8384,6 +8433,7 @@ async function pontosConfirmarSalvar(){
     if(status) status.textContent='Salvando pontos…';
     const geojson=_pontosParaGeoJSON();
     const blob=new Blob([JSON.stringify(geojson)], { type:'application/json' });
+    const _urlPontosAnterior=(S.coleta && S.coleta.pontos) || null;
     const path='coleta/'+S.tokenAtual+'/pontos_'+Date.now()+'.geojson';
     const up=await sb.storage.from('arquivos').upload(path, blob, { upsert:true, contentType:'application/json' });
     if(up && up.error) throw new Error('Upload bloqueado pelo bucket "arquivos": '+up.error.message);
@@ -8394,6 +8444,15 @@ async function pontosConfirmarSalvar(){
     S.pontos.salvoConfirmado=true;
     S.pontos._edicaoSuja=false;
     if(S.coleta) S.coleta.pontos = url;
+    // arquivo de pontos anterior (gravado por esta aba) ficou órfão: remove.
+    // Só arquivos "coleta/<token>/pontos_*" — nunca o enviado em outra tela.
+    try{
+      const _pAnt=_storagePathFromPublicUrl(_urlPontosAnterior);
+      if(_pAnt && _pAnt!==path && /\.geojson$/i.test(_pAnt) && _pAnt.indexOf('coleta/'+S.tokenAtual+'/pontos_')===0){
+        const rmP=await sb.storage.from('arquivos').remove([_pAnt]);
+        if(rmP && rmP.error) console.warn('[pontos] não removeu o arquivo anterior:', rmP.error.message);
+      }
+    }catch(e){ console.warn('[pontos] limpeza do arquivo anterior falhou (não crítico):', e); }
     if(status) status.textContent=removendoTudo?'✅ Exclusão dos pontos salva.':'✅ Pontos salvos como oficiais.';
     toast(removendoTudo?'Pontos excluídos e alteração salva.':'Edição dos pontos salva.','ok');
     _pontosSincronizarColeta();
@@ -8886,16 +8945,16 @@ async function exportarArquivosColeta(){
 // DOWNLOAD da imagem em cache
 //
 //  Duas formas:
-//  - GeoTIFF bruto: é o .tif que já está no Storage (valores originais,
-//    6 bandas, 10m). Download direto da URL, sem reprocessar nada.
+//  - GeoTIFF bruto: um arquivo float32 por índice, com os valores originais
+//    (EVI/NDMI com 1 banda, RGB com 3), recortado pelo talhão (fora = NoData).
 //  - JPEG colorido: pinta o índice escolhido num canvas (reaproveitando
 //    _satPintarCanvas, que já aplica saturação e máscara do talhão do
 //    jeito que o consultor configurou) e exporta como JPEG. Opcional:
 //    desenha as zonas por cima.
 //
-// "Os três" (EVI+NDMI+RGB): gera os JPEGs e empacota num .zip (JSZip).
-// Para GeoTIFF, "os três" não faz sentido separar (o .tif único já
-// contém todas as bandas) — então baixa o .tif uma vez só.
+// "Os três" (EVI+NDMI+RGB): gera os arquivos e empacota num .zip (JSZip).
+// Imagem de Média de Safras: o índice é o da média (EVI ou IV composto) e
+// não há NDMI separado — "os dois" = índice da média + RGB.
 // ─────────────────────────────────────────────────────────────────
 
 function _satDlRotulo(c){
@@ -8905,11 +8964,27 @@ function _satDlRotulo(c){
   if(p.length===3) return 'Imagem de '+p[2]+'/'+p[1]+'/'+p[0]+(c.nuvem!=null?(' · '+Math.round(c.nuvem)+'% nuvem'):'');
   return String(c.data);
 }
+// Índice da banda 0 de uma imagem de Média de Safras ('evi' ou 'iv').
+function _satIdxMedia(c){ return (c&&c.meta&&c.meta.indice==='evi')?'evi':'iv'; }
+// Opções de índice do download conforme a imagem escolhida: numa média,
+// "EVI" vira o índice da média e o NDMI some (mesmas opções da tela).
+function _satDownloadAjustarIndices(c){
+  const media=!!(c&&c.media);
+  const lblEvi=document.getElementById('dl-lbl-evi');
+  if(lblEvi) lblEvi.textContent = media ? (_satIdxMedia(c)==='evi'?'Média EVI':'Média IV composto — EVI + NDMI') : 'EVI — Biomassa';
+  const optNdmi=document.getElementById('dl-opt-ndmi');
+  if(optNdmi) optNdmi.style.display = media ? 'none' : '';
+  const lblTodos=document.getElementById('dl-lbl-todos');
+  if(lblTodos) lblTodos.innerHTML = media ? '<b>Os dois</b> (índice da média + RGB)' : '<b>Os três</b> (EVI + NDMI + RGB)';
+  const marcado=document.querySelector('input[name="dl-indice"]:checked');
+  if(media && marcado && marcado.value==='ndmi'){ const r=document.querySelector('input[name="dl-indice"][value="evi"]'); if(r) r.checked=true; }
+}
 function satDownloadTrocarImagem(){
   const sel=document.getElementById('sat-dl-captura');
   const lbl=document.getElementById('sat-dl-data');
   const c=S.sat.capturas[sel?+sel.value:S.sat.atual];
   if(lbl) lbl.textContent=_satDlRotulo(c);
+  _satDownloadAjustarIndices(c);
 }
 function satDownloadAbrir(){
   const c=S.sat.capturas[S.sat.atual];
@@ -8924,9 +8999,11 @@ function satDownloadAbrir(){
   }
   const lbl=document.getElementById('sat-dl-data');
   if(lbl) lbl.textContent=_satDlRotulo(c);
-  // índice inicial = o que está em tela
-  const radioIdx=document.querySelector('input[name="dl-indice"][value="'+(S.sat.idx||'evi')+'"]');
+  // índice inicial = o que está em tela (numa média: o índice da média ou RGB)
+  const idxTela = c.media ? (c._verRgb?'rgb':'evi') : (S.sat.idx||'evi');
+  const radioIdx=document.querySelector('input[name="dl-indice"][value="'+idxTela+'"]');
   if(radioIdx) radioIdx.checked=true;
+  _satDownloadAjustarIndices(c);
   document.getElementById('sat-dl-status').textContent='';
   satDownloadAtualizarUI();
   document.getElementById('sat-dl-modal').style.display='flex';
@@ -8952,6 +9029,78 @@ function satDownloadFechar(){ document.getElementById('sat-dl-modal').style.disp
 S.satZonas = { ativo:false, grupo:null, labelGrupo:null, drawer:null, cortador:null, itens:[], seq:0, refLayer:null, refDispensada:false, editandoId:null, _importTentado:false, historico:[], selecionados:new Set() };
 
 const SATZ_CORES=['#6cb32d','#2e7dd6','#f6990d','#e0392b','#8e44ad','#16a085','#d35400','#2c3e50','#c0392b','#27ae60'];
+
+// ── Classe de vigor das zonas automáticas ──
+// A geração automática classifica cada zona (1 = menor IV … K = maior IV).
+// A classe acompanha a zona no editor (cortar, recortar, anel, renomear,
+// desfazer) e é gravada num arquivo À PARTE (zonas_<ts>.classes.json, ao
+// lado do geojson oficial). O geojson oficial NÃO muda de formato (só ZG e
+// area_ha), então Nutrientes, Coleta e Recomendação continuam lendo igual.
+const SATZ_CLASSE_CORES=['#2e7dd6','#6cb32d','#f2cf3a','#f6990d','#e0392b']; // mesmas cores da prévia
+function _satzCorClasse(c){ return SATZ_CLASSE_CORES[Math.max(0,Math.min(SATZ_CLASSE_CORES.length-1,(c||1)-1))]; }
+function _satzClasseCopiar(de, para){
+  if(de && de.classe){ para.classe=de.classe; para.classeK=de.classeK||null; para.classeIdx=de.classeIdx||null; }
+  return para;
+}
+function _satzClasseRotulo(it){
+  if(!it || !it.classe) return '';
+  return 'Classe '+it.classe+(it.classeK?(' de '+it.classeK):'')+(it.classeIdx?(' · '+it.classeIdx):'')+' (1 = menor vigor)';
+}
+// caminho (dentro do bucket "arquivos") do geojson das zonas oficiais atuais
+function _satzPathOficial(){
+  const ld=S.linkData||{};
+  return _storagePathFromPublicUrl(ld.zonas_geojson_url||ld.geojson_url||'');
+}
+// arquivo de classes que acompanha um geojson oficial salvo por esta aba
+function _satzPathClasses(pathGeojson){
+  if(!pathGeojson || !S.tokenAtual || !/\.geojson$/i.test(pathGeojson)) return null;
+  if(pathGeojson.indexOf('nutrientes/'+S.tokenAtual+'/zonas_')!==0) return null;
+  return pathGeojson.replace(/\.geojson$/i,'.classes.json');
+}
+// classes das zonas no editor, por nome da zona (só as que têm classe)
+function _satzClassesParaSalvar(){
+  const zonas={};
+  S.satZonas.itens.forEach(it=>{ if(!it.semId && it.classe) zonas[String(it.nome)]={ classe:it.classe, classeK:it.classeK||null, classeIdx:it.classeIdx||null }; });
+  return zonas;
+}
+// aplica as classes salvas (cache) às zonas do editor importadas das oficiais
+function _satzAplicarClassesSalvas(itens){
+  const cache=S.satZonas._classesSalvas;
+  if(!cache || !cache.zonas || cache.path!==_satzPathOficial()) return 0;
+  let n=0;
+  (itens||[]).forEach(it=>{
+    if(it.semId || it.classe) return;
+    const c=cache.zonas[String(it.nome)];
+    if(!c) return;
+    _satzClasseCopiar(c, it);
+    it.cor=_satzCorClasse(it.classe);
+    try{ it.layer.setStyle && it.layer.setStyle({ color:it.cor, weight:2, fillColor:it.cor, fillOpacity:0.28 }); }catch(e){}
+    n++;
+  });
+  return n;
+}
+// lê o arquivo de classes das zonas oficiais (uma vez por arquivo oficial)
+async function _satzCarregarClassesSalvas(){
+  const path=_satzPathOficial();
+  if(S.satZonas._classesSalvas && S.satZonas._classesSalvas.path===path) return S.satZonas._classesSalvas;
+  const cache={ path, zonas:{} };
+  const pc=_satzPathClasses(path);
+  if(pc && sb){
+    try{
+      const r=await fetch(sb.storage.from('arquivos').getPublicUrl(pc).data.publicUrl, { cache:'no-store' });
+      if(r.ok){
+        const j=await r.json();
+        const zs=(j && j.zonas && typeof j.zonas==='object') ? j.zonas : {};
+        Object.keys(zs).forEach(nome=>{
+          const c=zs[nome]||{}, cl=parseInt(c.classe,10);
+          if(cl>=1 && cl<=SATZ_CLASSE_CORES.length) cache.zonas[nome]={ classe:cl, classeK:(parseInt(c.classeK,10)||null), classeIdx:(typeof c.classeIdx==='string'?c.classeIdx.slice(0,20):null) };
+        });
+      }
+    }catch(e){ console.warn('[satZonas] classes de vigor indisponíveis (não crítico):', e); }
+  }
+  if(_satzPathOficial()===path) S.satZonas._classesSalvas=cache; // oficial mudou no meio da leitura: descarta
+  return cache;
+}
 
 // Talhão sem NENHUMA geometria salva ainda: usa o perímetro cadastrado no
 // momento da criação do talhão (S.modeloB.perimetro, sempre carregado pelo
@@ -8992,7 +9141,10 @@ async function satZonasAlternar(){
   // Sim/Não/Cancelar antes de sair (evita sair sem salvar por engano).
   const temZonas = S.satZonas.itens && S.satZonas.itens.length > 0;
   if(temZonas){
-    const escolha = await _cgModal3('Você tem zonas desenhadas.\n\nDeseja salvá-las como zonas oficiais antes de sair do modo edição?', {
+    // Uma confirmação só: o que o salvamento vai fazer (e o aviso da planilha)
+    // já aparece aqui, então o salvar não pergunta de novo.
+    const det=_satZonasMsgSalvar();
+    const escolha = await _cgModal3('Você tem zonas desenhadas.\n\nSe salvar: '+det.msg+'\n\nDeseja salvá-las como zonas oficiais antes de sair do modo edição?', {
       titulo:'Sair do modo edição?',
       tipo:'warn',
       opcaoSim:'Sim, salvar e sair',
@@ -9001,11 +9153,10 @@ async function satZonasAlternar(){
     });
     if(escolha === 'cancelar' || escolha === null) return; // fica no modo edição
     if(escolha === 'sim'){
-      // salva e depois sai
-      await satZonasSalvarOficial();
-      // se o salvamento falhou, satZonasSalvarOficial não fecha nada;
-      // se ok, o próprio fluxo do salvar já mantém a lista intacta.
-      // Só depois de tentar salvar é que a gente encerra o modo.
+      // salva e só sai se deu certo; se falhar, continua no modo edição
+      // com as zonas intactas para tentar de novo.
+      const salvou = await satZonasSalvarOficial({ jaConfirmado:true });
+      if(!salvou) return;
     }
     // 'nao' → só sai, sem salvar
   }
@@ -9035,7 +9186,7 @@ function _cgModal3(mensagem, opts){
       +   '<div style="background:'+corHeader+';color:#fff;padding:14px 18px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;">'
       +     '<span>⚠️</span><span>'+titulo+'</span>'
       +   '</div>'
-      +   '<div style="padding:18px;font-size:13.5px;line-height:1.55;color:#24271f;white-space:pre-line;">'+mensagem+'</div>'
+      +   '<div style="padding:18px;font-size:13.5px;line-height:1.55;color:#24271f;white-space:pre-line;">'+_smEsc(mensagem)+'</div>'
       +   '<div style="display:flex;gap:8px;padding:0 18px 18px;justify-content:flex-end;flex-wrap:wrap;">'
       +     '<button type="button" data-a="cancelar" style="padding:9px 14px;border:1.5px solid #dfe2da;border-radius:8px;background:#fff;color:#24271f;font-weight:600;cursor:pointer;">'+lblCancel+'</button>'
       +     '<button type="button" data-a="nao" style="padding:9px 14px;border:1.5px solid #dfe2da;border-radius:8px;background:#fff;color:#24271f;font-weight:600;cursor:pointer;">'+lblNao+'</button>'
@@ -9127,6 +9278,8 @@ function _satZonasCarregarDeGeoData(){
       _satZonasAnexarEventos(item);
     });
   });
+  // classes de vigor gravadas junto com estas zonas oficiais (se já lidas)
+  if(!usandoPerimetro) _satzAplicarClassesSalvas(S.satZonas.itens);
 }
 
 function satZonasIniciar(){
@@ -9183,6 +9336,14 @@ function satZonasIniciar(){
       toast(temOficiais
         ? S.satZonas.itens.length+' zona(s) oficiais carregadas — edite, corte ou desenhe mais.'
         : 'Perímetro carregado como uma zona única — edite, corte ou salve como zona oficial.','ok',6000);
+      // classes de vigor ainda não lidas para estas zonas oficiais: lê e aplica
+      // (só se o consultor ainda não mexeu em nada nesta sessão de edição)
+      if(temOficiais && !(S.satZonas._classesSalvas && S.satZonas._classesSalvas.path===_satzPathOficial())){
+        _satzCarregarClassesSalvas().then(()=>{
+          if(S.satZonas.historico.length) return;
+          if(_satzAplicarClassesSalvas(S.satZonas.itens) && S.satZonas.ativo) renderSatzLista();
+        }).catch(()=>{});
+      }
     }
   }
 
@@ -9201,7 +9362,7 @@ function satZonasIniciar(){
 // vez. Quando a pilha esvazia, o próximo reverter volta pro que está
 // oficialmente salvo (S.geoData) — a base de tudo.
 function _satZonasSnapshot(){
-  return S.satZonas.itens.map(it=>({ nome:it.nome, cor:it.cor, semId:!!it.semId, geometry: JSON.parse(JSON.stringify(_satzGeometryDeLayer(it.layer))) }));
+  return S.satZonas.itens.map(it=>_satzClasseCopiar(it,{ nome:it.nome, cor:it.cor, semId:!!it.semId, geometry: JSON.parse(JSON.stringify(_satzGeometryDeLayer(it.layer))) }));
 }
 function _satZonasEmpilharHistorico(){
   S.satZonas.historico.push(_satZonasSnapshot());
@@ -9227,7 +9388,7 @@ function _satZonasAplicarSnapshot(snap){
       S.satZonas.grupo.addLayer(layer);
       S.satZonas.seq++;
       layer.setStyle && layer.setStyle({ color:s.cor, weight:2, fillColor:s.cor, fillOpacity:0.28 });
-      const item={ id:'z'+S.satZonas.seq, nome:s.nome, cor:s.cor, semId:!!s.semId, layer };
+      const item=_satzClasseCopiar(s,{ id:'z'+S.satZonas.seq, nome:s.nome, cor:s.cor, semId:!!s.semId, layer });
       layer._satzId=item.id;
       S.satZonas.itens.push(item);
       _satZonasAnexarEventos(item);
@@ -9467,11 +9628,12 @@ function _satZonasAoCriar(e){
           // desconectadas): vira zonas novas com numeração sequencial.
           for(let p=1; p<pecas.length; p++){
             S.satZonas.seq++;
-            const corExtra = SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
+            // peça de zona com classe de vigor herda a classe (e a cor dela)
+            const corExtra = it.classe ? _satzCorClasse(it.classe) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
             const extraLayer = L.geoJSON(pecas[p]).getLayers()[0];
             extraLayer.setStyle && extraLayer.setStyle({ color:corExtra, weight:2, fillColor:corExtra, fillOpacity:0.28 });
             S.satZonas.grupo.addLayer(extraLayer);
-            const extraItem = { id:'z'+S.satZonas.seq, nome:_satZonasProximoNumero(), cor:corExtra, layer:extraLayer };
+            const extraItem = _satzClasseCopiar(it, { id:'z'+S.satZonas.seq, nome:_satZonasProximoNumero(), cor:corExtra, layer:extraLayer });
             extraLayer._satzId = extraItem.id;
             S.satZonas.itens.push(extraItem);
             _satZonasAnexarEventos(extraItem);
@@ -9604,6 +9766,8 @@ function satZonasMesclarSelecionadas(){
     S.satZonas.seq++;
     novaLayer.setStyle && novaLayer.setStyle({ color:base.cor, weight:2, fillColor:base.cor, fillOpacity:0.28 });
     const novoItem={ id:'z'+S.satZonas.seq, nome:base.nome, cor:base.cor, layer:novaLayer };
+    // a zona mesclada só mantém a classe de vigor se todas tinham a mesma
+    if(alvos.every(a=>a.classe && a.classe===base.classe && a.classeK===base.classeK && a.classeIdx===base.classeIdx)) _satzClasseCopiar(base, novoItem);
     novaLayer._satzId=novoItem.id;
     S.satZonas.itens.push(novoItem);
     _satZonasAnexarEventos(novoItem);
@@ -9807,6 +9971,7 @@ function renderSatzLista(){
     return '<div class="satz-item'+(editando?' editando':'')+(selecionada?' selecionada':'')+'"'+estiloDup+tituloDup+' onclick="_satZonasCliqueNaLista(event,\''+it.id+'\')">'+
       '<span class="satz-cor" style="background:'+it.cor+'"></span>'+
       (it.semId ? '<span style="flex:1;font-size:11px;color:var(--muted);font-weight:700">Zona sem ID</span>' : '<input type="text" value="'+it.nome.replace(/"/g,'&quot;')+'" onclick="event.stopPropagation()" onchange="satZonasRenomear(\''+it.id+'\',this.value)">')+
+      (it.classe ? '<span title="'+_smEsc(_satzClasseRotulo(it))+'" style="flex-shrink:0;font-size:10px;font-weight:700;border-radius:6px;padding:1px 5px;background:'+_satzCorClasse(it.classe)+';color:'+(_satzCorClasse(it.classe)==='#f2cf3a'?'#24271f':'#fff')+';">C'+(+it.classe)+'</span>' : '')+
       (duplicada ? '<span style="color:#e0392b;font-size:13px;" title="Nome duplicado">⚠️</span>' : '')+
       '<span class="satz-area">'+ha.toFixed(2)+' ha</span>'+
       '<span class="satz-icone'+(editando?' editando':'')+'" onclick="event.stopPropagation();satZonasEditarToggle(\''+it.id+'\')" title="'+(editando?'Concluir edição desta zona':'Arrastar vértices desta zona')+'">'+(editando?'💾':'✎')+'</span>'+
@@ -9953,10 +10118,11 @@ function _satZonasAplicarCorte(linhaLayer){
         const novaLayer = L.geoJSON(peca).getLayers()[0];
         S.satZonas.grupo.addLayer(novaLayer);
         S.satZonas.seq++;
-        const cor=SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
+        // zona com classe de vigor: as peças herdam a classe (e a cor dela)
+        const cor=it.classe ? _satzCorClasse(it.classe) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
         novaLayer.setStyle && novaLayer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
         const nome = (i===0) ? it.nome : _satZonasProximoNumero();
-        const novoItem={ id:'z'+S.satZonas.seq, nome, cor, layer:novaLayer };
+        const novoItem=_satzClasseCopiar(it, { id:'z'+S.satZonas.seq, nome, cor, layer:novaLayer });
         novaLayer._satzId=novoItem.id;
         S.satZonas.itens.push(novoItem);
         _satZonasAnexarEventos(novoItem);
@@ -10025,37 +10191,85 @@ async function _resolverTalhaoId(){
   return id||null;
 }
 
-async function satZonasSalvarOficial(){
+// Aviso sobre a planilha de análises: ela se liga às zonas pelo NÚMERO da
+// zona. Se as zonas novas tiverem números diferentes dos da planilha, os
+// resultados ficam sem zona (ou zonas ficam sem resultado) em Nutrientes.
+function _satZonasAvisoPlanilha(){
+  try{
+    const rows=S.csvData||[], col=S.joinCsv;
+    if(!rows.length || !col || !S.satZonas.itens.length) return '';
+    const comId=S.satZonas.itens.filter(it=>!it.semId);
+    if(!comId.length) return '⚠ Planilha de análises: este talhão tem planilha, mas as zonas desenhadas não têm número — a planilha não vai se ligar a elas.';
+    const norm=v=>_normZoneVal(String(v==null?'':v).trim());
+    const ids=new Set(rows.map(r=>norm(r[col])).filter(v=>v!==''));
+    const novas=new Set(comId.map(it=>norm(it.nome)).filter(v=>v!==''));
+    const ord=a=>a.sort((x,y)=>{ const nx=+x, ny=+y; return (isFinite(nx)&&isFinite(ny))?nx-ny:String(x).localeCompare(String(y)); });
+    const lista=a=>{ const o=ord(a); return o.slice(0,12).join(', ')+(o.length>12?' (+'+(o.length-12)+')':''); };
+    const semAnalise=[...novas].filter(v=>!ids.has(v)), semZona=[...ids].filter(v=>!novas.has(v));
+    if(!semAnalise.length && !semZona.length) return 'Planilha de análises: os números das zonas continuam batendo com a planilha. Se os limites mudaram, confira se os resultados ainda correspondem às áreas.';
+    let t='⚠ Planilha de análises: ela se liga às zonas pelo número.';
+    if(semAnalise.length) t+='\n• Zonas sem resultado na planilha: '+lista(semAnalise);
+    if(semZona.length) t+='\n• Resultados da planilha sem zona: '+lista(semZona);
+    return t+'\nConfira a numeração antes de substituir.';
+  }catch(e){ return ''; }
+}
+// Texto da confirmação de salvamento (reaproveitado pelo "Sair do modo edição")
+function _satZonasMsgSalvar(){
+  const vazio = !S.satZonas.itens.length;
+  let msg = vazio
+    ? 'Isso vai REMOVER todas as zonas oficiais deste talhão (usadas em Nutrientes, Coleta de Solo e Recomendações). Não vai sobrar nenhuma zona.'
+    : 'Isso vai SUBSTITUIR as zonas oficiais atuais deste talhão (usadas em Nutrientes, Coleta de Solo e Recomendações) pelas '+S.satZonas.itens.length+' zona(s) desenhada(s) aqui.';
+  const aviso=vazio?'':_satZonasAvisoPlanilha();
+  if(aviso) msg+='\n\n'+aviso;
+  return { vazio, msg };
+}
+// Devolve true se as zonas foram salvas; false se cancelou ou deu erro.
+// opts.jaConfirmado: a confirmação já foi feita por quem chamou.
+async function satZonasSalvarOficial(opts){
+  opts=opts||{};
   const status=document.getElementById('satz-status');
-  if(!sb || !S.tokenAtual){ if(status) status.textContent='Sem conexão para salvar.'; return; }
+  if(!sb || !S.tokenAtual){ if(status) status.textContent='Sem conexão para salvar.'; return false; }
   if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId); // fecha edição pendente antes de ler a geometria
   // lista vazia é um caso válido: o consultor apagou tudo de propósito e
   // quer que isso REFLITA nas zonas oficiais (senão as antigas "sobrevivem"
   // no banco pra sempre, mesmo apagadas na tela — o bug de "zona fantasma").
-  const vazio = !S.satZonas.itens.length;
-  const msg = vazio
-    ? 'Isso vai REMOVER todas as zonas oficiais deste talhão (usadas em Nutrientes, Coleta de Solo e Recomendações). Não vai sobrar nenhuma zona.\n\nContinuar?'
-    : 'Isso vai SUBSTITUIR as zonas oficiais atuais deste talhão (usadas em Nutrientes, Coleta de Solo e Recomendações) pelas '+S.satZonas.itens.length+' zona(s) desenhada(s) aqui.\n\nContinuar?';
-  const ok=await cgConfirm(msg, {
-    titulo: vazio ? 'Remover zonas oficiais?' : 'Substituir zonas oficiais?',
-    tipo: vazio ? 'danger' : 'warn',
-    okLabel: vazio ? 'Sim, remover' : 'Sim, substituir',
-    okDanger: vazio
-  });
-  if(!ok) return;
+  const { vazio, msg } = _satZonasMsgSalvar();
+  if(!opts.jaConfirmado){
+    const ok=await cgConfirm(msg+'\n\nContinuar?', {
+      titulo: vazio ? 'Remover zonas oficiais?' : 'Substituir zonas oficiais?',
+      tipo: vazio ? 'danger' : 'warn',
+      okLabel: vazio ? 'Sim, remover' : 'Sim, substituir',
+      okDanger: vazio
+    });
+    if(!ok) return false;
+  }
   try{
     if(status) status.textContent=vazio?'Removendo zonas…':'Salvando zonas…';
     const geojson=_satZonasParaGeoJSON();
     const blob=new Blob([JSON.stringify(geojson)], { type:'application/json' });
     // FIX-SAT02: guarda a URL do geojson oficial ANTERIOR para remover o
     // arquivo órfão do bucket depois que o novo virar oficial com sucesso.
-    const _urlAnterior = (S.linkData && (S.linkData.zonas_geojson_url || S.linkData.zonas_url)) || null;
+    const _urlAnterior = (S.linkData && (S.linkData.zonas_geojson_url || S.linkData.zonas_url || S.linkData.geojson_url)) || null;
+    // idem para o arquivo próprio das zonas de Recomendação
+    const _urlRecAnterior = (S.linkData && S.linkData.recomendacao_zonas_url) || null;
     const path='nutrientes/'+S.tokenAtual+'/zonas_'+Date.now()+'.geojson';
     const up=await sb.storage.from('arquivos').upload(path, blob, { upsert:true, contentType:'application/json' });
     if(up && up.error) throw new Error('Upload bloqueado pelo bucket "arquivos": '+up.error.message);
     const url=sb.storage.from('arquivos').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
     const r=await sb.rpc('atualizar_nutrientes', { p_token:S.tokenAtual, p_zonas_geojson_url:url });
     if(r && r.error) throw new Error(r.error.message);
+    if(S.linkData) S.linkData.zonas_geojson_url=url; // já é o oficial (mesmo se o update de totais abaixo falhar)
+
+    // Classes de vigor (zonas automáticas): arquivo à parte, ao lado do
+    // geojson oficial. O geojson oficial não muda de formato.
+    const _classes=_satzClassesParaSalvar();
+    if(Object.keys(_classes).length){
+      try{
+        const upC=await sb.storage.from('arquivos').upload(path.replace(/\.geojson$/i,'.classes.json'), new Blob([JSON.stringify({ versao:1, zonas:_classes })],{ type:'application/json' }), { upsert:true, contentType:'application/json' });
+        if(upC && upC.error) console.warn('[satZonas] classes de vigor não gravadas:', upC.error.message);
+      }catch(e){ console.warn('[satZonas] classes de vigor não gravadas:', e); }
+    }
+    S.satZonas._classesSalvas={ path, zonas:_classes };
 
     // FASE 5 (talhão sem shapefile inicial): recalcula e atualiza EXPLICITAMENTE
     // o total de hectares e o número de zonas do talhão. A RPC atualizar_nutrientes
@@ -10119,10 +10333,11 @@ async function satZonasSalvarOficial(){
     // aviso de confirmação promete ("usadas em Nutrientes, Coleta de Solo e
     // Recomendações"). _coletaParse aceita .geojson além de .zip, então a URL
     // serve direto, sem conversão.
+    let coletaOk=false;
     try{
       const rc=await sb.rpc('atualizar_coleta', { p_token:S.tokenAtual, p_zonas_url:url });
       if(rc && rc.error) console.warn('[satZonas] atualizar_coleta falhou:', rc.error.message);
-      else if(S.coleta) S.coleta.zonas=url;
+      else{ coletaOk=true; if(S.coleta) S.coleta.zonas=url; }
     }catch(e){ console.warn('[satZonas] atualizar_coleta lançou:', e); }
 
     // Recomendação: arquivo próprio de zonas, nunca a planilha de doses (p_url).
@@ -10152,6 +10367,14 @@ async function satZonasSalvarOficial(){
         }
       }
       if(S.linkData) S.linkData.recomendacao_zonas_url=urlRec;
+      // arquivo de zonas de Recomendação anterior (gravado por esta aba) ficou órfão
+      try{
+        const _pRecAnt=_storagePathFromPublicUrl(_urlRecAnterior);
+        if(_pRecAnt && _pRecAnt!==pathRec && /\.geojson$/i.test(_pRecAnt) && _pRecAnt.indexOf('recomendacao/'+S.tokenAtual+'/zonas_')===0){
+          const rmR=await sb.storage.from('arquivos').remove([_pRecAnt]);
+          if(rmR && rmR.error) console.warn('[satZonas] não removeu zonas antigas da recomendação:', rmR.error.message);
+        }
+      }catch(e){ console.warn('[satZonas] limpeza das zonas antigas da recomendação falhou (não crítico):', e); }
     }catch(e){
       console.warn('[satZonas] zonas de recomendação não persistidas:', e);
       avisoRec='Zonas salvas em Nutrientes, mas o cadastro das zonas de Recomendação não foi confirmado: '+String((e&&e.message)||e).slice(0,160);
@@ -10164,8 +10387,10 @@ async function satZonasSalvarOficial(){
     // arquivo. Falha aqui é inofensiva (só deixa o lixo), então é silenciosa.
     try{
       const _pathAnt=_storagePathFromPublicUrl(_urlAnterior);
-      if(!avisoRec && _pathAnt && _pathAnt!==path && /\.geojson$/i.test(_pathAnt) && _pathAnt.indexOf('nutrientes/'+S.tokenAtual+'/')===0){
-        const rm=await sb.storage.from('arquivos').remove([_pathAnt]);
+      // Só apaga se Recomendação E Coleta já apontam para o arquivo novo —
+      // senão a Coleta poderia continuar apontando para o arquivo apagado.
+      if(!avisoRec && coletaOk && _pathAnt && _pathAnt!==path && /\.geojson$/i.test(_pathAnt) && _pathAnt.indexOf('nutrientes/'+S.tokenAtual+'/')===0){
+        const rm=await sb.storage.from('arquivos').remove([_pathAnt, _pathAnt.replace(/\.geojson$/i,'.classes.json')]);
         if(rm && rm.error) console.warn('[satZonas] não removeu geojson antigo:', rm.error.message);
       }
     }catch(e){ console.warn('[satZonas] limpeza do geojson antigo falhou (não crítico):', e); }
@@ -10182,6 +10407,10 @@ async function satZonasSalvarOficial(){
       // Atualiza cache in-memory das zonas oficiais
       S.geoData = geojson;
       S.geoFields = Object.keys((geojson.features[0]||{}).properties||{});
+      // sem perímetro salvo, o recorte da imagem e as buscas usam o contorno
+      // das zonas: descarta o recorte e as médias do calendário calculados
+      // com as zonas antigas
+      S.sat._mask=null; S.sat._maskKey=null; S.satCal._statsCache={};
 
       // Verifica quantos pontos ficaram fora de qualquer zona nova
       let fora = 0;
@@ -10288,9 +10517,11 @@ async function satZonasSalvarOficial(){
       if(status) status.textContent='Salvo. Recarregando página…';
       setTimeout(()=>location.reload(), 900);
     }
+    return true;
   }catch(err){
     console.warn('[satZonas] falha ao salvar:', err);
     if(status) status.textContent='Erro: '+String((err&&err.message)||err).slice(0,160);
+    return false;
   }
 }
 
@@ -10452,16 +10683,18 @@ function _escreverGeoTiffFloat32(flat, width, height, spp, geo){
 // [5]=válido. Recortamos a(s) banda(s) do índice e reescrevemos um
 // GeoTIFF float32 georreferenciado (via _escreverGeoTiffFloat32). Pixels
 // fora do talhão (válido=0) viram NoData, pra não sujar a análise no QGIS.
-const _SAT_BANDA_IDX = { evi:[0], ndmi:[1], rgb:[2,3,4] };
+const _SAT_BANDA_IDX = { evi:[0], iv:[0], ndmi:[1], rgb:[2,3,4] };
 function _satGerarGeoTiffIndice(gr, idx){
   const bandas=_SAT_BANDA_IDX[idx];
   if(!bandas) throw new Error('Índice sem banda mapeada: '+idx);
   const w=gr.width, h=gr.height, nb=bandas.length, nd=gr.noDataValue;
   const valido=gr.values[5];
+  // mesma máscara do talhão da tela e do JPEG: fora do talhão = NoData
+  const mask=_satMascaraTalhao(gr);
   const flat=new Float32Array(w*h*nb); const NODATA=-9999; let p=0;
   for(let y=0;y<h;y++){
     for(let x=0;x<w;x++){
-      const ok = valido ? (valido[y] && valido[y][x]>0.5) : true;
+      const ok = (valido ? (valido[y] && valido[y][x]>0.5) : true) && (!mask || mask[y*w+x]===1);
       for(let bi=0; bi<nb; bi++){
         const banda=gr.values[bandas[bi]];
         let v=(banda && banda[y]) ? banda[y][x] : NODATA;
@@ -10484,6 +10717,11 @@ async function satDownloadGerar(){
   const fmt=(document.querySelector('input[name="dl-formato"]:checked')||{}).value;
   const idx=(document.querySelector('input[name="dl-indice"]:checked')||{}).value;
   const comZonas=(document.querySelector('input[name="dl-zonas"]:checked')||{}).value==='sim';
+  // Média de Safras: a banda 0 é o índice da média (EVI ou IV composto) e
+  // não há NDMI separado — os arquivos saem com o nome do índice real.
+  const ehMedia=!!c.media, idxMedia=_satIdxMedia(c);
+  const idxReal=ix=> (ehMedia && (ix==='evi'||ix==='ndmi')) ? idxMedia : ix;
+  const listaTodos = ehMedia ? [idxMedia,'rgb'] : ['evi','ndmi','rgb'];
   const pData=String(c.data).split('-');
   const dataTag=(pData.length===3)?(pData[0]+pData[1]+pData[2])
     :('media_'+String(c.rotulo||c.data).replace(/[^0-9A-Za-z]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40));
@@ -10495,7 +10733,7 @@ async function satDownloadGerar(){
     if(fmt==='geotiff'){
       status.textContent='Carregando dados brutos…';
       const gr=await _satRasterDaCaptura(c);
-      const listaIdx = (idx==='todos') ? ['evi','ndmi','rgb'] : [idx];
+      const listaIdx = (idx==='todos') ? listaTodos : [idxReal(idx)];
 
       if(listaIdx.length===1){
         status.textContent='Gerando GeoTIFF '+listaIdx[0].toUpperCase()+'…';
@@ -10513,7 +10751,7 @@ async function satDownloadGerar(){
         status.textContent='Compactando…';
         const zipBlob=await zip.generateAsync({ type:'blob' });
         _baixarBlob(zipBlob, 'sentinel_'+dataTag+'_geotiff_indices.zip');
-        status.textContent='Pronto! Os três GeoTIFFs baixados (.zip).';
+        status.textContent='Pronto! Os '+(listaIdx.length===2?'dois':'três')+' GeoTIFFs baixados (.zip).';
       }
       btn.disabled=false; return;
     }
@@ -10526,7 +10764,7 @@ async function satDownloadGerar(){
       // gera os três e empacota num zip
       if(typeof JSZip==='undefined') throw new Error('JSZip indisponível para empacotar os três.');
       const zip=new JSZip();
-      for(const ix of ['evi','ndmi','rgb']){
+      for(const ix of listaTodos){
         status.textContent='Renderizando '+ix.toUpperCase()+'…';
         const cv=_satCanvasParaDownload(gr, ix, comZonas);
         const blob=await _canvasParaBlob(cv);
@@ -10535,12 +10773,13 @@ async function satDownloadGerar(){
       status.textContent='Compactando…';
       const zipBlob=await zip.generateAsync({ type:'blob' });
       _baixarBlob(zipBlob, 'sentinel_'+dataTag+'_indices'+zonasSuffix+'.zip');
-      status.textContent='Pronto! Os três índices baixados (.zip).';
+      status.textContent='Pronto! Os '+(listaTodos.length===2?'dois':'três')+' índices baixados (.zip).';
     }else{
-      const cv=_satCanvasParaDownload(gr, idx, comZonas);
+      const ix=idxReal(idx);
+      const cv=_satCanvasParaDownload(gr, ix, comZonas);
       const blob=await _canvasParaBlob(cv);
-      _baixarBlob(blob, 'sentinel_'+dataTag+'_'+idx+zonasSuffix+'.jpg');
-      status.textContent='Pronto! '+idx.toUpperCase()+' baixado.';
+      _baixarBlob(blob, 'sentinel_'+dataTag+'_'+ix+zonasSuffix+'.jpg');
+      status.textContent='Pronto! '+ix.toUpperCase()+' baixado.';
     }
     btn.disabled=false;
   }catch(e){
@@ -10621,9 +10860,8 @@ function _satLimparCamada(){
   on('sl-sat-sat','input',function(){
     S.sat.saturacao=+this.value;
     const cv=document.getElementById('cv-sat-sat'); if(cv) cv.textContent=this.value+'%';
-    // debounce: cada chamada agora reparseia o raster (de propósito, ver
-    // _satCarregarRaster); sem isso, arrastar o slider dispararia dezenas
-    // de reparses seguidos.
+    // debounce: cada chamada repinta a imagem inteira no canvas; sem isso,
+    // arrastar o slider dispararia dezenas de repinturas seguidas.
     clearTimeout(S.sat._satTimer);
     S.sat._satTimer=setTimeout(renderSatelite, 180);
   });
@@ -13110,6 +13348,7 @@ function satZonasAutoAbrir(){
   const st=document.getElementById('satz-auto-status'); if(st) st.textContent='A geração cria uma prévia e não altera as zonas oficiais.';
   const met=document.getElementById('satz-auto-metricas'); if(met) met.style.display='none';
   const ac=document.getElementById('satz-auto-aceitar'); if(ac) ac.style.display='none';
+  const g=document.getElementById('satz-auto-gerar'); if(g&&!S.satZonasAuto.rodando){ g.disabled=false; g.textContent='Gerar prévia'; }
   _satZonasAutoAtualizarPerimetroStatus();
   if(m) m.style.display='flex';
 }
@@ -13485,14 +13724,28 @@ function _satZonasAutoLimparPreview(){
   if(S.satZonasAuto.preview){ try{ S.map.removeLayer(S.satZonasAuto.preview); }catch(e){} S.satZonasAuto.preview=null; }
   S.satZonasAuto.resultado=null;
 }
+// Fechar (×) sem aceitar descarta a prévia: ela não pode ficar no mapa sem o
+// modal (sem o botão "Aceitar" ela não teria uso e vazaria para outras abas).
 function satZonasAutoFechar(){
   if(S.satZonasAuto.rodando) return;
+  _satZonasAutoLimparPreview();
   const m=document.getElementById('satz-auto-modal'); if(m) m.style.display='none';
 }
+// Encerra o worker do motor de zonas e libera a URL temporária do script.
+function _satZonasAutoEncerrarWorker(){
+  const w=S.satZonasAuto.worker; if(!w) return;
+  try{ w.terminate(); }catch(e){}
+  try{ if(w._cgUrl) URL.revokeObjectURL(w._cgUrl); }catch(e){}
+  S.satZonasAuto.worker=null;
+}
 function satZonasAutoCancelar(){
-  if(S.satZonasAuto.worker){ try{ S.satZonasAuto.worker.terminate(); }catch(e){} S.satZonasAuto.worker=null; }
+  // se há uma geração em curso, encerra a espera dela (senão o botão
+  // "Gerar prévia" ficava travado em "Gerando…" até recarregar a página)
+  S.satZonasAuto._geracao=(S.satZonasAuto._geracao||0)+1;
+  const abortar=S.satZonasAuto._abortar; S.satZonasAuto._abortar=null;
+  if(abortar){ try{ abortar(); }catch(e){} }
+  _satZonasAutoEncerrarWorker();
   S.satZonasAuto.rodando=false;
-  _satZonasAutoLimparPreview();
   satZonasAutoFechar();
 }
 function _satZonasAutoPerimetros(){
@@ -13513,7 +13766,10 @@ function _satZonasAutoAreaHa(){
   return a;
 }
 function _satZonasAutoWorkerSource(){ return `
-self.onmessage=function(ev){
+// Erros do motor voltam como mensagem (type:'error') — sem isso chegavam ao
+// navegador como "Uncaught Error: …" e o worker não era encerrado.
+self.onmessage=function(ev){try{_cgGerarZonas(ev);}catch(err){self.postMessage({type:'error',message:String((err&&err.message)||err)});}};
+function _cgGerarZonas(ev){
   const d=ev.data,w=d.w,h=d.h,n=w*h,inside=new Uint8Array(d.inside),valid=new Uint8Array(d.valid),v=new Float32Array(d.values);
   const post=(stage,p)=>self.postMessage({type:'progress',stage:stage,p:p});
   const dirs=[-1,1,-w,w],insideAt=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&inside[y*w+x];
@@ -13627,16 +13883,19 @@ self.onmessage=function(ev){
   let assigned=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]>=0)assigned++;
   post('Finalizando a prévia…',94);
   self.postMessage({type:'done',features:features,metrics:{coverage,classes:best.k,inputSd:sd,lo,hi,assignedPixels:assigned,insidePixels:insideN,coverageLabels:100*assigned/insideN}});
-};`}
+}`}
 
 
 function _satZonasAutoCriarWorker(){
   const blob=new Blob([_satZonasAutoWorkerSource()],{type:'application/javascript'});
-  return new Worker(URL.createObjectURL(blob));
+  const url=URL.createObjectURL(blob);
+  const w=new Worker(url);
+  w._cgUrl=url; // revogada em _satZonasAutoEncerrarWorker
+  return w;
 }
 function _satZonasAutoExtrair(gr,idx){
   const srcBand=(idx==='ndmi')?1:0, b=gr.values[srcBand], bv=gr.values[5];
-  const perims=_satZonasAutoPerimetros();if(!perims.length)throw new Error('Não encontrei um perímetro válido. Use “Criar perímetro para as zonas”.');
+  const perims=_satZonasAutoPerimetros();if(!perims.length)throw new Error('Não encontrei um perímetro válido. Use “Criar perímetro”.');
   const fullMask=new Uint8Array(gr.width*gr.height),pp=[];perims.forEach(f=>{const g=f.geometry;if(g.type==='Polygon')pp.push(g.coordinates);else g.coordinates.forEach(p=>pp.push(p));});
   const fpx=gr.pixelWidth||(gr.xmax-gr.xmin)/gr.width,fpy=gr.pixelHeight||(gr.ymax-gr.ymin)/gr.height;
   for(let y=0;y<gr.height;y++){const lat=gr.ymax-(y+.5)*fpy;for(let x=0;x<gr.width;x++){const lng=gr.xmin+(x+.5)*fpx,cantos=[[lng,lat],[lng-fpx/2,lat-fpy/2],[lng+fpx/2,lat-fpy/2],[lng+fpx/2,lat+fpy/2],[lng-fpx/2,lat+fpy/2]];for(let p=0;p<pp.length;p++){if(cantos.some(pt=>pointInPolygon(pt,pp[p]))){fullMask[y*gr.width+x]=1;break;}}}}
@@ -13698,34 +13957,58 @@ function _satZonasAutoClip(features){
 async function satZonasAutoGerar(){
   if(S.satZonasAuto.rodando)return;const c=S.sat.capturas[S.sat.atual],st=document.getElementById('satz-auto-status'),btn=document.getElementById('satz-auto-gerar');
   if(!c)return;const idx=_satIdxEfetivo(c);if(idx==='rgb'){if(st)st.textContent='Selecione EVI ou NDMI.';return;}
+  // Cada geração tem um número; "Cancelar" troca o número e encerra a espera.
+  // Assim uma geração cancelada nunca desenha a prévia nem mexe no estado de
+  // uma geração mais nova.
+  const geracao=S.satZonasAuto._geracao=(S.satZonasAuto._geracao||0)+1;
+  const cancelado=()=>S.satZonasAuto._geracao!==geracao;
+  const erroCancelado=()=>Object.assign(new Error('Geração cancelada.'),{cancelado:true});
+  let worker=null;
   try{
     S.satZonasAuto.rodando=true;if(btn){btn.disabled=true;btn.textContent='Gerando…';}_satZonasAutoLimparPreview();
-    const gr=await _satRasterDaCaptura(c),d=_satZonasAutoExtrair(gr,idx),areaHa=_satZonasAutoAreaHa();
+    const gr=await _satRasterDaCaptura(c);
+    if(cancelado())throw erroCancelado();
+    const d=_satZonasAutoExtrair(gr,idx),areaHa=_satZonasAutoAreaHa();
     if(!(areaHa>0))throw new Error('Não consegui calcular a área do perímetro.');
     const modo=document.getElementById('satz-auto-modo').value,areaAlvo=Math.max(.2,+document.getElementById('satz-auto-area').value||5),num=Math.max(2,+document.getElementById('satz-auto-numero').value||6);
     const nAlvo=modo==='numero'?num:Math.max(2,Math.round(areaHa/areaAlvo));
     const insideN=d.inside.reduce((s,x)=>s+x,0),targetCells=Math.max(8,insideN/nAlvo);
     const complexidade=(document.getElementById('satz-auto-complexidade')||{}).value||'media',cfg={baixa:{classes:3,maxSd:.10,labelSmooth:2,prunePasses:3,boundarySmooth:3},media:{classes:4,maxSd:.08,labelSmooth:2,prunePasses:2,boundarySmooth:2},alta:{classes:5,maxSd:.05,labelSmooth:1,prunePasses:1,boundarySmooth:1}}[complexidade]||{classes:4,maxSd:.08,labelSmooth:2,prunePasses:2,boundarySmooth:2};
-    const worker=_satZonasAutoCriarWorker();S.satZonasAuto.worker=worker;
-    const result=await new Promise((resolve,reject)=>{worker.onmessage=e=>{if(e.data.type==='progress'){if(st)st.textContent=e.data.stage+' '+e.data.p+'%';}else resolve(e.data);};worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));worker.postMessage({w:d.w,h:d.h,inside:d.inside.buffer,valid:d.valid.buffer,values:d.values.buffer,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py,targetCells,maxClasses:cfg.classes,maxZoneSd:cfg.maxSd,labelSmooth:cfg.labelSmooth,prunePasses:cfg.prunePasses,boundarySmooth:cfg.boundarySmooth,fidelity:+document.getElementById('satz-auto-fid').value||70,minCoverage:80},[d.inside.buffer,d.valid.buffer,d.values.buffer]);});
-    worker.terminate();S.satZonasAuto.worker=null;
+    worker=_satZonasAutoCriarWorker();S.satZonasAuto.worker=worker;
+    const result=await new Promise((resolve,reject)=>{S.satZonasAuto._abortar=()=>reject(erroCancelado());worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){if(st)st.textContent=m.stage+' '+m.p+'%';}else if(m.type==='error'){reject(new Error(m.message||'Falha no motor de zonas.'));}else resolve(m);};worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));worker.postMessage({w:d.w,h:d.h,inside:d.inside.buffer,valid:d.valid.buffer,values:d.values.buffer,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py,targetCells,maxClasses:cfg.classes,maxZoneSd:cfg.maxSd,labelSmooth:cfg.labelSmooth,prunePasses:cfg.prunePasses,boundarySmooth:cfg.boundarySmooth,fidelity:+document.getElementById('satz-auto-fid').value||70,minCoverage:80},[d.inside.buffer,d.valid.buffer,d.values.buffer]);});
+    if(cancelado())throw erroCancelado();
+    _satZonasAutoEncerrarWorker();
     const feats=_satZonasAutoClip(result.features);if(!feats.length)throw new Error('O processamento não produziu polígonos válidos.');
-    const gj={type:'FeatureCollection',features:feats};S.satZonasAuto.resultado={geojson:gj,metrics:result.metrics,fonte:_satZonasAutoNomeCaptura(c)};
-    const pal=['#2e7dd6','#6cb32d','#f2cf3a','#f6990d','#e0392b'];
-    S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:pal[Math.max(0,Math.min(pal.length-1,(f.properties.classe||1)-1))],fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · IV '+f.properties.iv_medio.toFixed(3))}).addTo(S.map);
+    const gj={type:'FeatureCollection',features:feats};S.satZonasAuto.resultado={geojson:gj,metrics:result.metrics,fonte:_satZonasAutoNomeCaptura(c),idx:_satRotuloIdx(idx)};
+    S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · IV '+f.properties.iv_medio.toFixed(3))}).addTo(S.map);
     try{S.satZonasAuto.preview.bringToFront();}catch(e){}
     const areas=feats.map(f=>f.properties.area_ha),meanA=areas.reduce((s,x)=>s+x,0)/areas.length,hom=feats.reduce((s,f)=>s+f.properties.iv_dp,0)/feats.length;
     const pior=Math.max(...feats.map(f=>f.properties.iv_dp));
     const met=document.getElementById('satz-auto-metricas');if(met){met.innerHTML='<b>'+feats.length+' zonas operacionais</b><br>'+result.metrics.classes+' classes de variabilidade · cobertura útil '+result.metrics.coverage.toFixed(0)+'%<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+meanA.toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha<br>Desvio-padrão do IV: média '+hom.toFixed(3)+' · maior '+pior.toFixed(3)+' · limite '+cfg.maxSd.toFixed(2);met.style.display='block';}
     if(st)st.textContent='Prévia pronta. Revise os limites no mapa antes de aceitar.';const ac=document.getElementById('satz-auto-aceitar');if(ac)ac.style.display='';
-  }catch(e){console.warn('[satZonasAuto]',e);if(st)st.textContent=String((e&&e.message)||e).slice(0,220);}
-  finally{S.satZonasAuto.rodando=false;if(btn){btn.disabled=false;btn.textContent=S.satZonasAuto.resultado?'Gerar novamente':'Gerar prévia';}}
+  }catch(e){
+    if(e&&e.cancelado){ if(st&&!S.satZonasAuto.rodando)st.textContent='Geração cancelada.'; }
+    else{console.warn('[satZonasAuto]',e);if(st)st.textContent=String((e&&e.message)||e).slice(0,220);}
+  }
+  finally{
+    if(worker&&S.satZonasAuto.worker===worker)_satZonasAutoEncerrarWorker();
+    if(!cancelado()){S.satZonasAuto._abortar=null;S.satZonasAuto.rodando=false;}
+    // geração cancelada só devolve o botão se nenhuma outra já começou
+    if(btn&&!S.satZonasAuto.rodando){btn.disabled=false;btn.textContent=S.satZonasAuto.resultado?'Gerar novamente':'Gerar prévia';}
+  }
 }
 function satZonasAutoAceitar(){
   const r=S.satZonasAuto.resultado;if(!r||!r.geojson||!r.geojson.features.length)return;
   if(!S.satZonas.ativo)satZonasIniciar();
   _satZonasEmpilharHistorico();
-  const snap=r.geojson.features.map((f,i)=>({nome:String(i+1),cor:SATZ_CORES[i%SATZ_CORES.length],geometry:f.geometry}));
+  // a zona aceita mantém a classe de vigor da prévia (e a cor da classe)
+  const k=(r.metrics&&r.metrics.classes)||null;
+  const snap=r.geojson.features.map((f,i)=>{
+    const cl=(f.properties&&f.properties.classe)||null;
+    const s={nome:String(i+1),cor:cl?_satzCorClasse(cl):SATZ_CORES[i%SATZ_CORES.length],geometry:f.geometry};
+    if(cl){ s.classe=cl; s.classeK=k; s.classeIdx=r.idx||null; }
+    return s;
+  });
   _satZonasAplicarSnapshot(snap);S.satZonas._importTentado=true;_satZonasReferenciaEsconder();_satZonasPerimetroOcultarRotulo();
   _satZonasAutoLimparPreview();const m=document.getElementById('satz-auto-modal');if(m)m.style.display='none';
   toast(snap.length+' zonas carregadas para revisão. Nada foi salvo ainda.','ok',6000);
@@ -14079,14 +14362,20 @@ async function cpSalvar(){
     const g=await sb.rpc('get_coletas_pontuais_url',{p_token:S.tokenAtual});
     const lido=g&&g.data&&(g.data.coletas_pontuais_url||g.data);
     if(g.error||String(lido).split('?')[0]!==url.split('?')[0])throw new Error('O cadastro não confirmou o salvamento.');
+    // arquivo anterior (desta mesma aba) ficou órfão: remove — falha não é crítica
+    try{const pAnt=_storagePathFromPublicUrl(CP._url);
+      if(pAnt&&pAnt!==path&&pAnt.indexOf('coletas_pontuais/'+S.tokenAtual+'/')===0){const rm=await sb.storage.from('arquivos').remove([pAnt]);if(rm&&rm.error)console.warn('[coletas pontuais] não removeu o arquivo anterior:',rm.error.message);}
+    }catch(e){console.warn('[coletas pontuais] limpeza do arquivo anterior falhou:',e);}
+    CP._url=url;
     CP.sujo=false;_cpStatus('✅ Coletas pontuais salvas.');toast('Coletas pontuais salvas.','ok');
   }catch(e){_cpStatus('⚠ Não salvo: '+String(e.message||e));toast('Coletas pontuais não foram salvas.','err',6000);}
 }
 async function cpCarregar(){
   if(!sb||!S.tokenAtual||CP.carregando)return;CP.carregando=true;CP.token=S.tokenAtual;
-  cpPararClique();CP.campanhas=[];CP.ativa=null;CP.hist=[];CP.sujo=false;
+  cpPararClique();CP.campanhas=[];CP.ativa=null;CP.hist=[];CP.sujo=false;CP._url=null;
   try{const g=await sb.rpc('get_coletas_pontuais_url',{p_token:S.tokenAtual});
     const url=g&&!g.error&&g.data&&(g.data.coletas_pontuais_url||(typeof g.data==='string'?g.data:''));
+    CP._url=url||null;
     if(url){const j=await fetch(url).then(r=>r.ok?r.json():null);if(j&&Array.isArray(j.campanhas))CP.campanhas=j.campanhas;}
     CP.ativa=CP.campanhas.length?CP.campanhas[CP.campanhas.length-1].id:null;
     _cpStatus(CP.campanhas.length?CP.campanhas.length+' coleta(s) pontual(is) carregada(s).':'Nenhuma coleta pontual. Clique em "+ Nova coleta".');
@@ -14096,7 +14385,8 @@ async function cpCarregar(){
 (function(){
   if(typeof document==='undefined')return;
   new MutationObserver(()=>{if(!document.body.classList.contains('mode-sat'))cpPararClique();cpDesenhar();}).observe(document.body,{attributes:true,attributeFilter:['class']});
-  setInterval(()=>{if(typeof S!=='undefined'&&S.tokenAtual&&S.tokenAtual!==CP.token)cpCarregar();},1500);
+  // (as campanhas são carregadas ao abrir a aba — cpAbrirAba — e não mais
+  //  por uma verificação a cada 1,5 s)
 })();
 
 // ═══ v36: aba "Coletas pontuais" — mapa limpo: só perímetro ou zonas numeradas (sem pontos de solo) ═══
@@ -14121,7 +14411,21 @@ function _cpTrocarImagens(paraCp){
   if(S.sat.overlay&&!S.sat._ocultoManual){ try{S.sat.overlay.addTo(S.map);}catch(e){} }
   _cpSelImagens();
 }
+// Enquanto a aba Coletas pontuais está aberta, qualquer camada de solo
+// (zonas, pontos, perímetro) que outra rotina devolva ao mapa é retirada na
+// hora — antes isso era feito por uma verificação a cada 1 s.
+function _cpVigiarCamadas(){
+  if(CP._vigiando||!S.map) return; CP._vigiando=true;
+  let pend=false;
+  S.map.on('layeradd',()=>{
+    if(pend||!document.body.classList.contains('mode-cp')) return;
+    pend=true;
+    setTimeout(()=>{ pend=false; if(document.body.classList.contains('mode-cp')) _cpOcultarCamadasSolo(); },0);
+  });
+}
 function cpAbrirAba(){
+  _cpVigiarCamadas();
+  if(typeof S!=='undefined'&&S.tokenAtual&&S.tokenAtual!==CP.token) cpCarregar(); // campanhas deste talhão
   window._cpEntrando=true;
   try{ setMapMode('satelite'); } finally { window._cpEntrando=false; }
   if(!document.body.classList.contains('mode-cp')) _cpTrocarImagens(true);
@@ -14181,7 +14485,6 @@ function _cpEnquadrar(){
   if(typeof document==='undefined') return;
   const bs=document.getElementById('mode-satelite'), bc=document.getElementById('mode-coletas');
   if(bs&&bc){ const sync=()=>{ bc.style.display=bs.style.display; }; sync(); new MutationObserver(sync).observe(bs,{attributes:true,attributeFilter:['style']}); }
-  setInterval(()=>{ if(document.body.classList.contains('mode-cp')) _cpOcultarCamadasSolo(); },1000);
 })();
 if(typeof module!=='undefined')module.exports={cpRotaOrdenar,cpSubamostras,cpEscolherExtremos,cpParaGeoJSON,_cpRenumerar,CP};
 </script>
