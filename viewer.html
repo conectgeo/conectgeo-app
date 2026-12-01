@@ -13769,23 +13769,50 @@ function _satZonasAutoWorkerSource(){ return `
 // Erros do motor voltam como mensagem (type:'error') — sem isso chegavam ao
 // navegador como "Uncaught Error: …" e o worker não era encerrado.
 self.onmessage=function(ev){try{_cgGerarZonas(ev);}catch(err){self.postMessage({type:'error',message:String((err&&err.message)||err)});}};
+// ── Motor de zonas v2 ─────────────────────────────────────────────────────
+// 1) Borda: pixels que não estão inteiros dentro do perímetro (misturados com
+//    carreador/estrada) e os primeiros ~20 m de borda não entram na
+//    leitura do IV — recebem o valor do interior. Sem isso a borda virava uma
+//    "fita" de baixo vigor em volta do talhão.
+// 2) O IV é suavizado na escala do tamanho de zona pedido: ruído e linhas
+//    finas (rastro de roda) não desenham zonas.
+// 3) As zonas nascem de uma grade regular de sementes e disputam os pixels por
+//    proximidade + semelhança de IV (agrupamento tipo SLIC). A "fidelidade ao
+//    IV" pesa a semelhança contra a compacidade: zonas seguem as manchas sem
+//    virar fitas.
+// 4) Pedaços soltos e zonas com menos da metade da área média são unidos à
+//    vizinha com mais divisa; depois o número de zonas é ajustado ao pedido
+//    (une as vizinhas mais parecidas ou divide as maiores/mais heterogêneas),
+//    o que mantém a área média pedida. Faixa de tamanho: 0,5× a 1,3× a média.
 function _cgGerarZonas(ev){
   const d=ev.data,w=d.w,h=d.h,n=w*h,inside=new Uint8Array(d.inside),valid=new Uint8Array(d.valid),v=new Float32Array(d.values);
+  const core=d.core?new Uint8Array(d.core):inside, peso=d.weights?new Float32Array(d.weights):null;
   const post=(stage,p)=>self.postMessage({type:'progress',stage:stage,p:p});
   const dirs=[-1,1,-w,w],insideAt=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&inside[y*w+x];
-  post('Preparando a imagem…',8);
-  let validN=0,insideN=0,vals=[];
-  for(let i=0;i<n;i++){if(inside[i])insideN++;if(inside[i]&&valid[i]&&isFinite(v[i])){validN++;vals.push(v[i]);}}
+  const viz4=(i,di)=>{const x=i%w;if((di===0&&x===0)||(di===1&&x===w-1))return -1;const j=i+dirs[di];return (j<0||j>=n)?-1:j;};
+  post('Preparando a imagem…',6);
+  let insideN=0;for(let i=0;i<n;i++)if(inside[i])insideN++;
+
+  // núcleo de leitura: só pixels inteiros dentro, menos d.erode voltas de borda
+  let nucleo=new Uint8Array(core);
+  for(let e=0;e<(d.erode||0);e++){const nx=new Uint8Array(nucleo);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!nucleo[i])continue;
+      for(let yy=y-1;yy<=y+1&&nx[i];yy++)for(let xx=x-1;xx<=x+1;xx++){if(xx<0||xx>=w||yy<0||yy>=h||!nucleo[yy*w+xx]){nx[i]=0;break;}}}
+    nucleo=nx;}
+  const contaBons=m=>{let c=0;for(let i=0;i<n;i++)if(m[i]&&valid[i]&&isFinite(v[i]))c++;return c;};
+  let base=nucleo;if(contaBons(base)<20)base=core;if(contaBons(base)<20)base=inside;   // talhão muito pequeno
+  let baseN=0,validN=0,vals=[];const known0=new Uint8Array(n);
+  for(let i=0;i<n;i++){if(!base[i])continue;baseN++;if(valid[i]&&isFinite(v[i])){known0[i]=1;validN++;vals.push(v[i]);}}
   if(insideN<20||validN<20)throw new Error('Poucos pixels válidos dentro do perímetro.');
-  const coverage=100*validN/insideN;
+  const coverage=100*validN/Math.max(1,baseN);
   if(coverage<d.minCoverage)throw new Error('Cobertura útil de '+coverage.toFixed(0)+'%. O mínimo para gerar zonas é '+d.minCoverage+'%.');
   vals.sort((a,b)=>a-b);const q=p=>vals[Math.max(0,Math.min(vals.length-1,Math.floor(p*(vals.length-1))))];
   const lo=q(.02),hi=q(.98),mean=vals.reduce((s,x)=>s+x,0)/vals.length;
   const sd=Math.sqrt(vals.reduce((s,x)=>s+(x-mean)*(x-mean),0)/vals.length);
   if(!(hi>lo)||sd<.008)throw new Error('A imagem está praticamente homogênea; não há variabilidade suficiente para zonas confiáveis.');
 
-  // Preenchimento determinístico de nuvens/sombras: todo pixel do perímetro recebe IV.
-  let cur=new Float32Array(v),known=new Uint8Array(valid);
+  // Preenchimento de nuvens/sombras e da borda: valor dos vizinhos conhecidos.
+  let cur=new Float32Array(n),known=new Uint8Array(known0);for(let i=0;i<n;i++)if(known[i])cur[i]=v[i];
   for(let pass=0;pass<Math.max(w,h);pass++){let changed=0,next=new Float32Array(cur),nk=new Uint8Array(known);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!inside[i]||known[i])continue;let s=0,c=0;
       for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const j=yy*w+xx;if(inside[j]&&known[j]){s+=cur[j];c++;}}
@@ -13794,16 +13821,24 @@ function _cgGerarZonas(ev){
   }
   for(let i=0;i<n;i++)if(inside[i]&&!known[i])cur[i]=mean;
 
-  // Mediana 3x3 seguida de Gaussiana leve [1 2 1], apenas para segmentação.
+  // Suavização: mediana 3x3 + gaussiana na escala da zona (só pixels de dentro).
+  post('Suavizando na escala das zonas…',14);
   let med=new Float32Array(cur);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!inside[i])continue;let a=[];
     for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const j=yy*w+xx;if(inside[j])a.push(cur[j]);}
     a.sort((p,q)=>p-q);med[i]=a[a.length>>1];}
-  let smooth=new Float32Array(med),tmp=new Float32Array(med),kw=[1,2,1];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!inside[i])continue;let s=0,ws=0;for(let k=-1;k<=1;k++){let xx=x+k;if(xx>=0&&xx<w&&inside[y*w+xx]){s+=med[y*w+xx]*kw[k+1];ws+=kw[k+1];}}tmp[i]=s/ws;}
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!inside[i])continue;let s=0,ws=0;for(let k=-1;k<=1;k++){let yy=y+k;if(yy>=0&&yy<h&&inside[yy*w+x]){s+=tmp[yy*w+x]*kw[k+1];ws+=kw[k+1];}}smooth[i]=s/ws;}
+  const fid=Math.max(0,Math.min(100,+d.fidelity||70))/100;
+  const S0=Math.sqrt(Math.max(8,d.targetCells));                       // lado típico de uma zona (pixels)
+  const sig=Math.max(1,Math.min(8,S0*(0.10+0.10*(1-fid))));    // ~2–4 px na zona de 5 ha: apaga rastro de roda e ruído
+  const rad=Math.ceil(2.5*sig),ker=[];for(let k=-rad;k<=rad;k++)ker.push(Math.exp(-k*k/(2*sig*sig)));
+  let smooth=new Float32Array(med),tmp=new Float32Array(med);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!inside[i])continue;let s=0,ws=0;for(let k=-rad;k<=rad;k++){const xx=x+k;if(xx<0||xx>=w)continue;const j=y*w+xx;if(!inside[j])continue;s+=med[j]*ker[k+rad];ws+=ker[k+rad];}tmp[i]=ws?s/ws:med[i];}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!inside[i])continue;let s=0,ws=0;for(let k=-rad;k<=rad;k++){const yy=y+k;if(yy<0||yy>=h)continue;const j=yy*w+x;if(!inside[j])continue;s+=tmp[j]*ker[k+rad];ws+=ker[k+rad];}smooth[i]=ws?s/ws:tmp[i];}
+  let smm=0;for(let i=0;i<n;i++)if(inside[i])smm+=smooth[i];smm/=insideN;
+  let smv=0;for(let i=0;i<n;i++)if(inside[i])smv+=(smooth[i]-smm)*(smooth[i]-smm);
+  const sigIV=Math.max(1e-3,Math.sqrt(smv/insideN));
 
-  post('Identificando faixas de variabilidade…',26);
+  post('Identificando faixas de variabilidade…',24);
   function fcm(k){let centers=[];for(let z=0;z<k;z++)centers.push(q((z+.5)/k));let U=new Float32Array(n*k),m=2;
     for(let it=0;it<35;it++){for(let i=0;i<n;i++){if(!inside[i])continue;let exact=-1;for(let z=0;z<k;z++)if(Math.abs(smooth[i]-centers[z])<1e-9)exact=z;
       if(exact>=0){for(let z=0;z<k;z++)U[i*k+z]=z===exact?1:0;continue;}
@@ -13816,49 +13851,152 @@ function _cgGerarZonas(ev){
   best.centers=best.centers.map((c,i)=>({c,i})).sort((a,b)=>a.c-b.c);
   let cls=new Int16Array(n);cls.fill(-1);
   for(let i=0;i<n;i++){if(!inside[i])continue;let bz=0,bu=-1;for(let rank=0;rank<best.k;rank++){let old=best.centers[rank].i,u=best.U[i*best.k+old];if(u>bu){bu=u;bz=rank;}}cls[i]=bz;}
-  const classPasses=d.fidelity>=85?0:(d.fidelity>=65?1:2);
-  for(let pass=0;pass<classPasses;pass++){let out=new Int16Array(cls);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(cls[i]<0)continue;let counts=new Int16Array(best.k);
-    for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){let c=cls[yy*w+xx];if(c>=0)counts[c]++;}
-    let bc=cls[i],bn=counts[bc];for(let c=0;c<best.k;c++)if(counts[c]>bn+1){bc=c;bn=counts[c];}out[i]=bc;}cls=out;}
 
-  post('Formando zonas operacionais…',48);
-  let seen=new Uint8Array(n),components=[];
-  for(let i=0;i<n;i++){if(cls[i]<0||seen[i])continue;let c=cls[i],arr=[],queue=[i];seen[i]=1;for(let qi=0;qi<queue.length;qi++){let p=queue[qi];arr.push(p);let x=p%w;
-    for(let di=0;di<4;di++){let j=p+dirs[di];if(j<0||j>=n||(di===0&&x===0)||(di===1&&x===w-1)||seen[j]||cls[j]!==c)continue;seen[j]=1;queue.push(j);}}components.push({c,arr});}
-  const target=Math.max(8,d.targetCells),zones=new Int32Array(n);zones.fill(-1);let zid=0;
-  components.sort((a,b)=>b.arr.length-a.arr.length);
-  for(const comp of components){let csum=0,csum2=0;for(const p of comp.arr){csum+=smooth[p];csum2+=smooth[p]*smooth[p];}let cm=csum/comp.arr.length,csd=Math.sqrt(Math.max(0,csum2/comp.arr.length-cm*cm));
-    let nz=Math.max(1,Math.round(comp.arr.length/target),Math.ceil(csd/Math.max(.001,d.maxZoneSd)));if(comp.arr.length<target*.35&&csd<=d.maxZoneSd)nz=1;nz=Math.min(nz,Math.max(1,Math.floor(comp.arr.length/5)));
-    let seeds=[comp.arr[Math.floor(comp.arr.length/2)]];while(seeds.length<nz){let bp=comp.arr[0],bd=-1;for(const p of comp.arr){let x=p%w,y=(p/w)|0,md=1e30;for(const s of seeds){let sx=s%w,sy=(s/w)|0,dd=(x-sx)*(x-sx)+(y-sy)*(y-sy);if(dd<md)md=dd;}if(md>bd){bd=md;bp=p;}}seeds.push(bp);}
-    for(const p of comp.arr){let x=p%w,y=(p/w)|0,b=0,bd=1e30;for(let s=0;s<seeds.length;s++){let sx=seeds[s]%w,sy=(seeds[s]/w)|0,dist=(x-sx)*(x-sx)+(y-sy)*(y-sy),iv=Math.abs(smooth[p]-smooth[seeds[s]])/(sd||1),cost=dist*(1+(d.fidelity/100)*iv);if(cost<bd){bd=cost;b=s;}}zones[p]=zid+b;}zid+=nz;}
+  // ── Zonas compactas (sementes em grade + disputa por distância e IV) ──
+  post('Desenhando zonas compactas…',36);
+  const W=new Float64Array(n);let insideW=0;for(let i=0;i<n;i++)if(inside[i]){W[i]=peso?Math.max(0,Math.min(1,peso[i])):1;insideW+=W[i];}
+  const K=Math.max(1,Math.round(d.targetZones||insideW/Math.max(8,d.targetCells)));
+  // área média pedida; nenhuma zona abaixo de 0,5× nem acima de 1,3× a média
+  // (o teto interno tem 2% de folga para o arredondamento dos contornos e o recorte)
+  const alvo=insideW/K, minA=0.5*alvo, maxA=1.3*alvo*0.98;
+  const Sp=Math.max(2,Math.sqrt(insideN/K));          // espaçamento das sementes (pixels)
+  const alfa=1.5*fid*fid;                             // peso do IV contra a compacidade (calibrado: mais alto gera anéis concêntricos)
+  let cen=[];{const ax=Sp*Math.sqrt(2/Math.sqrt(3)),ay=ax*Math.sqrt(3)/2;
+    for(let r=0,yy=ay/2;yy<h;yy+=ay,r++)for(let xx=(r%2?ax:ax/2);xx<w;xx+=ax){const x=Math.floor(xx),y=Math.floor(yy);if(x<w&&y<h&&inside[y*w+x])cen.push([x,y,smooth[y*w+x]]);}}
+  if(!cen.length){let sx=0,sy=0;for(let i=0;i<n;i++)if(inside[i]){sx+=i%w;sy+=(i/w)|0;}cen.push([sx/insideN,sy/insideN,smm]);}
+  // semente vai para o ponto de menor gradiente vizinho (não nasce em cima de uma divisa)
+  const grad=i=>{const x=i%w,y=(i/w)|0;if(x<1||y<1||x>=w-1||y>=h-1)return 1e9;const a=smooth[i+1]-smooth[i-1],b=smooth[i+w]-smooth[i-w];return a*a+b*b;};
+  cen=cen.map(c=>{let bx=c[0],by=c[1],bg=grad(by*w+bx);for(let yy=c[1]-1;yy<=c[1]+1;yy++)for(let xx=c[0]-1;xx<=c[0]+1;xx++){if(!insideAt(xx,yy))continue;const g=grad(yy*w+xx);if(g<bg){bg=g;bx=xx;by=yy;}}return [bx,by,smooth[by*w+bx]];});
+  const lab=new Int32Array(n).fill(-1),dst=new Float64Array(n),R=1.5*Sp;
+  for(let it=0;it<10;it++){
+    dst.fill(Infinity);lab.fill(-1);
+    for(let k=0;k<cen.length;k++){const cx=cen[k][0],cy=cen[k][1],cv=cen[k][2];if(!isFinite(cx))continue;
+      const x0=Math.max(0,Math.floor(cx-R)),x1=Math.min(w-1,Math.ceil(cx+R)),y0=Math.max(0,Math.floor(cy-R)),y1=Math.min(h-1,Math.ceil(cy+R));
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*w+x;if(!inside[i])continue;const dc=(smooth[i]-cv)/sigIV,dd=((x-cx)*(x-cx)+(y-cy)*(y-cy))/(Sp*Sp),D=alfa*dc*dc+dd;if(D<dst[i]){dst[i]=D;lab[i]=k;}}}
+    const acc=cen.map(()=>[0,0,0,0]);
+    for(let i=0;i<n;i++){const k=lab[i];if(k<0)continue;const a=acc[k];a[0]+=i%w;a[1]+=(i/w)|0;a[2]+=smooth[i];a[3]++;}
+    cen=cen.map((c,k)=>acc[k][3]?[acc[k][0]/acc[k][3],acc[k][1]/acc[k][3],acc[k][2]/acc[k][3]]:[NaN,NaN,NaN]);
+  }
+  const zones=new Int32Array(n);zones.fill(-1);let zid=cen.length;
+  for(let i=0;i<n;i++)if(inside[i])zones[i]=lab[i];
 
-  function compact(){let map=new Map(),next=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]>=0){if(!map.has(zones[i]))map.set(zones[i],next++);zones[i]=map.get(zones[i]);}zid=next;}
-  function zoneStats(){let count=new Int32Array(zid),sum=new Float64Array(zid),sum2=new Float64Array(zid),minx=new Int32Array(zid),maxx=new Int32Array(zid),miny=new Int32Array(zid),maxy=new Int32Array(zid);minx.fill(w);miny.fill(h);maxx.fill(-1);maxy.fill(-1);
-    for(let i=0;i<n;i++){let z=zones[i];if(z<0)continue;let x=i%w,y=(i/w)|0;count[z]++;sum[z]+=smooth[i];sum2[z]+=smooth[i]*smooth[i];if(x<minx[z])minx[z]=x;if(x>maxx[z])maxx[z]=x;if(y<miny[z])miny[z]=y;if(y>maxy[z])maxy[z]=y;}return{count,sum,sum2,minx,maxx,miny,maxy};}
-  function stats(){return zoneStats();}
-  function splitDisconnected(){let mark=new Uint8Array(n),out=new Int32Array(n);out.fill(-1);let next=0;
-    for(let i=0;i<n;i++){if(!inside[i]||zones[i]<0||mark[i])continue;let old=zones[i],queue=[i];mark[i]=1;out[i]=next;for(let qi=0;qi<queue.length;qi++){let p=queue[qi],x=p%w;for(let di=0;di<4;di++){let j=p+dirs[di];if(j<0||j>=n||(di===0&&x===0)||(di===1&&x===w-1)||mark[j]||zones[j]!==old)continue;mark[j]=1;out[j]=next;queue.push(j);}}next++;}
-    zones.set(out);zid=next;}
   function fillCoverage(){let missing=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]<0)missing++;if(!missing)return;
-    for(let pass=0;pass<Math.max(w,h)&&missing;pass++){let out=new Int32Array(zones),changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x;if(!inside[i]||zones[i]>=0)continue;let pick=-1;for(let di=0;di<4;di++){let j=i+dirs[di];if(j>=0&&j<n&&!(di===0&&x===0)&&!(di===1&&x===w-1)&&zones[j]>=0){pick=zones[j];break;}}if(pick>=0){out[i]=pick;changed++;}}
+    for(let pass=0;pass<Math.max(w,h)&&missing;pass++){let out=new Int32Array(zones),changed=0;for(let i=0;i<n;i++){if(!inside[i]||zones[i]>=0)continue;let pick=-1;for(let di=0;di<4;di++){const j=viz4(i,di);if(j>=0&&zones[j]>=0){pick=zones[j];break;}}if(pick>=0){out[i]=pick;changed++;}}
       zones.set(out);missing-=changed;if(!changed)break;}}
-  function mergeSmall(){compact();let minCells=Math.max(3,Math.floor(target*.30));for(let round=0;round<12;round++){let st=zoneStats(),small=-1;
-      for(let z=0;z<zid;z++)if(st.count[z]>0&&st.count[z]<minCells&&(small<0||st.count[z]<st.count[small]))small=z;if(small<0)break;
-      let cand=new Map();for(let i=0;i<n;i++)if(zones[i]===small){let x=i%w;for(let di=0;di<4;di++){let j=i+dirs[di];if(j<0||j>=n||(di===0&&x===0)||(di===1&&x===w-1))continue;let qz=zones[j];if(qz>=0&&qz!==small)cand.set(qz,(cand.get(qz)||0)+1);}}
-      let pick=-1,costBest=1e30,ma=st.sum[small]/st.count[small];for(const [z,border] of cand){let merged=st.count[small]+st.count[z],bw=Math.max(st.maxx[small],st.maxx[z])-Math.min(st.minx[small],st.minx[z])+1,bh=Math.max(st.maxy[small],st.maxy[z])-Math.min(st.miny[small],st.miny[z])+1,aspect=Math.max(bw/bh,bh/bw),fill=merged/(bw*bh),shape=(Math.max(0,aspect-3)/3)+(1-fill),iv=Math.abs(ma-st.sum[z]/st.count[z])/(sd||1),over=Math.max(0,merged-target*2.25)/target,cost=(d.fidelity/100)*iv+(1-d.fidelity/100)*shape+over-border/Math.max(20,minCells*4);if(cost<costBest){costBest=cost;pick=z;}}
-      if(pick<0)break;for(let i=0;i<n;i++)if(zones[i]===small)zones[i]=pick;compact();}}
-  function smoothLabels(){for(let pass=0;pass<d.labelSmooth;pass++){let st=zoneStats(),out=new Int32Array(zones),changed=0;
-      for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let i=y*w+x,own=zones[i];if(own<0)continue;let scores=new Map();for(let yy=y-2;yy<=y+2;yy++)for(let xx=x-2;xx<=x+2;xx++){if(xx<0||xx>=w||yy<0||yy>=h)continue;let z=zones[yy*w+xx];if(z<0)continue;let wt=(Math.abs(xx-x)+Math.abs(yy-y)<=1)?3:1;scores.set(z,(scores.get(z)||0)+wt);}
-        let pick=own,bestScore=scores.get(own)||0;for(const [z,spatial] of scores){if(z===own||!st.count[z])continue;let mz=st.sum[z]/st.count[z],ivPenalty=(d.fidelity/100)*Math.abs(smooth[i]-mz)/(sd||1)*5,score=spatial-ivPenalty;if(score>bestScore+2){pick=z;bestScore=score;}}if(pick!==own){out[i]=pick;changed++;}}
-      zones.set(out);if(!changed)break;splitDisconnected();mergeSmall();}}
-  function pruneThin(){for(let pass=0;pass<d.prunePasses;pass++){let st=zoneStats(),out=new Int32Array(zones),changed=0;
-      for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let i=y*w+x,z=zones[i];if(z<0||st.count[z]<Math.max(8,target*.45))continue;let same=0,cand=new Map();for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++){if(xx===x&&yy===y)continue;let qz=zones[yy*w+xx];if(qz===z)same++;else if(qz>=0)cand.set(qz,(cand.get(qz)||0)+1);}if(same>2||!cand.size)continue;
-        let pick=-1,best=-1;for(const [qz,border] of cand){let iv=Math.abs(smooth[i]-st.sum[qz]/st.count[qz])/(sd||1),score=border-(d.fidelity/100)*iv*2;if(score>best){best=score;pick=qz;}}if(pick>=0){out[i]=pick;changed++;}}
-      zones.set(out);if(!changed)break;}splitDisconnected();mergeSmall();}
+  // cada pedaço desconectado vira uma zona própria (depois os pequenos são unidos)
+  function splitDisconnected(){let mark=new Uint8Array(n),out=new Int32Array(n);out.fill(-1);let next=0;
+    for(let i=0;i<n;i++){if(!inside[i]||zones[i]<0||mark[i])continue;let old=zones[i],queue=[i];mark[i]=1;out[i]=next;for(let qi=0;qi<queue.length;qi++){const p=queue[qi];for(let di=0;di<4;di++){const j=viz4(p,di);if(j<0||mark[j]||zones[j]!==old)continue;mark[j]=1;out[j]=next;queue.push(j);}}next++;}
+    zones.set(out);zid=next;}
+  function compact(){let map=new Map(),next=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]>=0){if(!map.has(zones[i]))map.set(zones[i],next++);zones[i]=map.get(zones[i]);}zid=next;}
+  // área (pesada pela fração dentro do perímetro), IV, perímetro e divisas de cada zona
+  function estat(){const A=new Float64Array(zid),c=new Int32Array(zid),s=new Float64Array(zid),s2=new Float64Array(zid),per=new Float64Array(zid),viz=new Map(),temViz=new Uint8Array(zid);
+    for(let i=0;i<n;i++){const z=zones[i];if(z<0)continue;A[z]+=W[i];c[z]++;s[z]+=smooth[i];s2[z]+=smooth[i]*smooth[i];
+      for(let di=0;di<4;di++){const j=viz4(i,di),qz=j<0?-1:zones[j];if(qz===z)continue;per[z]++;if(qz>=0&&(di===1||di===3)){const a=Math.min(z,qz),b=Math.max(z,qz),k=a*zid+b;viz.set(k,(viz.get(k)||0)+1);temViz[a]=1;temViz[b]=1;}}}
+    return{A,c,s,s2,per,viz,temViz};}
+  function remap(para){let mudou=false;for(let i=0;i<n;i++){const z=zones[i];if(z>=0&&para[z]>=0&&para[z]!==z){zones[i]=para[z];mudou=true;}}return mudou;}
+  // une zonas abaixo do mínimo à vizinha com mais divisa (e IV parecido)
+  function mergeSmall(){
+    for(let guard=0;guard<500;guard++){const st=estat(),pequenas=[];
+      for(let z=0;z<zid;z++)if(st.c[z]>0&&st.A[z]<minA&&st.temViz[z])pequenas.push(z);
+      if(!pequenas.length)return;
+      pequenas.sort((a,b)=>st.A[a]-st.A[b]);
+      const melhor=new Map();
+      st.viz.forEach((len,k)=>{const a=Math.floor(k/zid),b=k%zid;
+        for(const [p,o] of [[a,b],[b,a]]){if(!(st.A[p]<minA))continue;const share=len/Math.max(1,st.per[p]),dv=Math.abs(st.s[p]/st.c[p]-st.s[o]/st.c[o])/sigIV,soma=st.A[p]+st.A[o];
+          const cost=1.5*(1-share)+fid*dv+(soma>maxA?100+10*(soma-maxA)/alvo:0),m=melhor.get(p);if(!m||cost<m.cost)melhor.set(p,{o,cost});}});
+      const para=new Int32Array(zid).fill(-1),mexida=new Uint8Array(zid);
+      for(const p of pequenas){const m=melhor.get(p);if(!m||mexida[p]||mexida[m.o])continue;para[p]=m.o;mexida[p]=1;mexida[m.o]=1;}
+      if(!remap(para))return;}}
+  function manterMaior(px,lbl,outro){ // dentro de px, deixa só o maior pedaço de lbl; o resto vai para outro
+    const set=new Set();for(const i of px)if(zones[i]===lbl)set.add(i);const visto=new Set(),comps=[];
+    for(const i of set){if(visto.has(i))continue;const comp=[i];visto.add(i);for(let qi=0;qi<comp.length;qi++){const p=comp[qi];for(let di=0;di<4;di++){const j=viz4(p,di);if(j>=0&&set.has(j)&&!visto.has(j)){visto.add(j);comp.push(j);}}}comps.push(comp);}
+    comps.sort((a,b)=>b.length-a.length);for(let t=1;t<comps.length;t++)for(const i of comps[t])zones[i]=outro;}
+  // divide uma zona em duas compactas (eixo maior + IV)
+  function dividir(z){
+    const px=[];for(let i=0;i<n;i++)if(zones[i]===z)px.push(i);if(px.length<12)return false;
+    let mx=0,my=0;for(const i of px){mx+=i%w;my+=(i/w)|0;}mx/=px.length;my/=px.length;
+    let cxx=0,cyy=0,cxy=0;for(const i of px){const dx=i%w-mx,dy=((i/w)|0)-my;cxx+=dx*dx;cyy+=dy*dy;cxy+=dx*dy;}
+    const ang=.5*Math.atan2(2*cxy,cxx-cyy),ux=Math.cos(ang),uy=Math.sin(ang);
+    const proj=px.map(i=>(i%w-mx)*ux+(((i/w)|0)-my)*uy),ord=proj.slice().sort((a,b)=>a-b),medp=ord[ord.length>>1];
+    const g=new Uint8Array(px.length);px.forEach((i,k)=>{g[k]=proj[k]<medp?0:1;});
+    const Sl=Math.sqrt(px.length/2);
+    for(let it=0;it<6;it++){const a=[[0,0,0,0],[0,0,0,0]];px.forEach((i,k)=>{const t=g[k];a[t][0]+=i%w;a[t][1]+=(i/w)|0;a[t][2]+=smooth[i];a[t][3]++;});
+      if(!a[0][3]||!a[1][3])return false;const cc=a.map(b=>[b[0]/b[3],b[1]/b[3],b[2]/b[3]]);
+      px.forEach((i,k)=>{const x=i%w,y=(i/w)|0;let bD=Infinity,bt=0;for(let t=0;t<2;t++){const dc=(smooth[i]-cc[t][2])/sigIV,dd=((x-cc[t][0])*(x-cc[t][0])+(y-cc[t][1])*(y-cc[t][1]))/(Sl*Sl),D=alfa*dc*dc+dd;if(D<bD){bD=D;bt=t;}}g[k]=bt;});}
+    const novo=zid++;px.forEach((i,k)=>{if(g[k]===1)zones[i]=novo;});
+    manterMaior(px,z,novo);manterMaior(px,novo,z);
+    let a0=0,a1=0;for(const i of px){if(zones[i]===z)a0+=W[i];else a1+=W[i];}
+    if(Math.min(a0,a1)<minA){for(const i of px)zones[i]=z;zid--;return false;}
+    return true;}
+  // os pixels das zonas marcadas passam para as vizinhas não marcadas (a partir da divisa)
+  function espalhar(marca){
+    for(let pass=0;pass<Math.max(w,h);pass++){const out=new Int32Array(zones);let ch=0;
+      for(let i=0;i<n;i++){const z=zones[i];if(z<0||!marca[z])continue;for(let di=0;di<4;di++){const j=viz4(i,di);if(j<0)continue;const qz=zones[j];if(qz>=0&&!marca[qz]){out[i]=qz;ch++;break;}}}
+      zones.set(out);if(!ch)break;}}
+  // ajusta o número de zonas ao pedido (mantém a área média), sem passar do teto:
+  //  • sobram zonas → une o par vizinho mais parecido cuja soma caiba no teto;
+  //    se nenhum par cabe, a menor zona é repartida entre as vizinhas;
+  //  • faltam zonas → divide a maior/mais heterogênea.
+  function ajustarNumero(){const naoDivide=new Set();
+    for(let guard=0;guard<800;guard++){const st=estat(),vivas=[];for(let z=0;z<zid;z++)if(st.c[z]>0)vivas.push(z);const M=vivas.length;
+      if(M>K){let bc=Infinity,pa=-1,pb=-1;
+        st.viz.forEach((len,k)=>{const a=Math.floor(k/zid),b=k%zid;if(st.A[a]+st.A[b]>maxA)return;const dv=Math.abs(st.s[a]/st.c[a]-st.s[b]/st.c[b])/sigIV,m=(st.A[a]+st.A[b])/alvo,share=len/Math.max(1,Math.min(st.per[a],st.per[b]));
+          const cost=fid*dv+.8*(1-share)+.3*m;if(cost<bc){bc=cost;pa=a;pb=b;}});
+        if(pa>=0){const para=new Int32Array(zid).fill(-1);if(st.A[pa]<st.A[pb])para[pa]=pb;else para[pb]=pa;remap(para);continue;}
+        let menor=-1;for(const z of vivas)if(st.temViz[z]&&(menor<0||st.A[z]<st.A[menor]))menor=z;
+        if(menor<0)return;const marca=new Uint8Array(zid);marca[menor]=1;espalhar(marca);continue;}
+      if(M<K){let zAlvo=-1,bs=-1;
+        for(const z of vivas){if(naoDivide.has(z)||st.A[z]<1.15*alvo)continue;const mz=st.s[z]/st.c[z],sdz=Math.sqrt(Math.max(0,st.s2[z]/st.c[z]-mz*mz)),sc=(st.A[z]/alvo)*(1+sdz/Math.max(1e-3,d.maxZoneSd));if(sc>bs){bs=sc;zAlvo=z;}}
+        if(zAlvo<0)return;if(!dividir(zAlvo))naoDivide.add(zAlvo);continue;}
+      return;}}
+  // teto: zona acima de 1,3× a média passa pixels da borda para vizinhas que
+  // ainda têm espaço (os de IV mais parecido com a vizinha), uma camada por
+  // vez — o número de zonas não muda. Se não houver vizinha com espaço, a zona
+  // é dividida e a menor zona do talhão é repartida entre as vizinhas.
+  function equilibrar(){
+    for(let rodada=0;rodada<12;rodada++){
+      for(let pass=0;pass<80;pass++){const st=estat();let moveu=false;const cand=new Map();
+        for(let i=0;i<n;i++){const z=zones[i];if(z<0||st.A[z]<=maxA)continue;let bq=-1,bc=Infinity;
+          for(let di=0;di<4;di++){const j=viz4(i,di);if(j<0)continue;const qz=zones[j];if(qz<0||qz===z||st.A[qz]+W[i]>maxA*.995)continue;
+            const c=Math.abs(smooth[i]-st.s[qz]/st.c[qz])/sigIV+.5*st.A[qz]/alvo;if(c<bc){bc=c;bq=qz;}}
+          if(bq>=0){if(!cand.has(z))cand.set(z,[]);cand.get(z).push({i,q:bq,c:bc});}}
+        cand.forEach((lst,z)=>{lst.sort((a,b)=>a.c-b.c);let falta=st.A[z]-maxA*.97;
+          for(const m of lst){if(falta<=0)break;if(st.A[m.q]+W[m.i]>maxA*.995)continue;zones[m.i]=m.q;st.A[m.q]+=W[m.i];st.A[z]-=W[m.i];falta-=W[m.i];moveu=true;}});
+        if(!moveu)break;}
+      splitDisconnected();mergeSmall();
+      const st=estat();let acima=-1;for(let z=0;z<zid;z++)if(st.c[z]>0&&st.A[z]>maxA&&(acima<0||st.A[z]>st.A[acima]))acima=z;
+      if(acima<0)return;
+      if(!dividir(acima))return;   // não dá para dividir: fica como está
+      const st2=estat();let menor=-1;for(let z=0;z<zid;z++)if(st2.c[z]>0&&st2.temViz[z]&&(menor<0||st2.A[z]<st2.A[menor]))menor=z;
+      if(menor>=0){const marca=new Uint8Array(zid);marca[menor]=1;espalhar(marca);}
+    }}
+  // zonas finas/compridas ("fitas") são distribuídas entre as vizinhas;
+  // depois ajustarNumero() repõe o número de zonas dividindo as maiores.
+  // Compacidade por pixels: 4π·área/perímetro² (quadrado ≈ 0,79; fita < 0,2).
+  function dissolverFitas(){
+    const st=estat(),fita=new Uint8Array(zid);let tem=false;
+    for(let z=0;z<zid;z++){if(!st.c[z]||!st.temViz[z])continue;if(4*Math.PI*st.c[z]/(st.per[z]*st.per[z])<.2){fita[z]=1;tem=true;}}
+    if(!tem)return false;
+    espalhar(fita);
+    return true;}
+  // divisas mais suaves: pixel de borda vai para o rótulo da maioria (3x3)
+  function suavizarDivisas(passes){
+    for(let pass=0;pass<passes;pass++){const out=new Int32Array(zones);let ch=0;const lb=[],ct=[];
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,z=zones[i];if(z<0)continue;lb.length=0;ct.length=0;
+        for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const qz=zones[yy*w+xx];if(qz<0)continue;const t=lb.indexOf(qz);if(t<0){lb.push(qz);ct.push(1);}else ct[t]++;}
+        const own=ct[lb.indexOf(z)];let bl=z,bc=own;for(let t=0;t<lb.length;t++)if(ct[t]>bc){bc=ct[t];bl=lb[t];}
+        if(bl!==z&&bc>=5&&own<=3){out[i]=bl;ch++;}}
+      zones.set(out);if(!ch)break;}}
 
   fillCoverage();splitDisconnected();mergeSmall();
+  post('Ajustando o tamanho das zonas…',56);
+  ajustarNumero();equilibrar();
+  for(let r=0;r<3;r++){if(!dissolverFitas())break;splitDisconnected();mergeSmall();ajustarNumero();equilibrar();}
   post('Suavizando limites compartilhados…',68);
-  smoothLabels();pruneThin();fillCoverage();splitDisconnected();mergeSmall();compact();
+  suavizarDivisas(Math.max(1,d.labelSmooth||2));
+  fillCoverage();splitDisconnected();mergeSmall();ajustarNumero();equilibrar();
+  for(let r=0;r<2;r++){if(!dissolverFitas())break;splitDisconnected();mergeSmall();ajustarNumero();equilibrar();}
+  mergeSmall();ajustarNumero();equilibrar();compact();
 
   // Grafo único das divisas: os mesmos vértices suavizados são usados pelos dois lados.
   post('Arredondando contornos…',82);
@@ -13872,9 +14010,9 @@ function _cgGerarZonas(ev){
   function key(x,y){return x+','+y;}
   function dp(pts){return pts;}
   function ringArea(r){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=r[j][0]*r[i][1]-r[i][0]*r[j][1];return a/2;}
-  let features=[],finalSt=zoneStats();
+  let features=[];
   for(let z=0;z<zid;z++){let edges=new Map(),count=0,sum=0,sum2=0,classCounts=new Int32Array(best.k);function add(a,b){let k=key(a[0],a[1]);if(!edges.has(k))edges.set(k,[]);edges.get(k).push(b);}
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x;if(zones[i]!==z)continue;count++;sum+=cur[i];sum2+=cur[i]*cur[i];if(cls[i]>=0)classCounts[cls[i]]++;if(y===0||zones[i-w]!==z)add([x,y],[x+1,y]);if(x===w-1||zones[i+1]!==z)add([x+1,y],[x+1,y+1]);if(y===h-1||zones[i+w]!==z)add([x+1,y+1],[x,y+1]);if(x===0||zones[i-1]!==z)add([x,y+1],[x,y]);}
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x;if(zones[i]!==z)continue;count++;const vv=known0[i]?v[i]:cur[i];sum+=vv;sum2+=vv*vv;if(cls[i]>=0)classCounts[cls[i]]++;if(y===0||zones[i-w]!==z)add([x,y],[x+1,y]);if(x===w-1||zones[i+1]!==z)add([x+1,y],[x+1,y+1]);if(y===h-1||zones[i+w]!==z)add([x+1,y+1],[x,y+1]);if(x===0||zones[i-1]!==z)add([x,y+1],[x,y]);}
     let rings=[];while(edges.size){let sk=edges.keys().next().value,sp=sk.split(',').map(Number),ring=[sp],curp=sp,guard=0;while(guard++<n*4){let k=key(curp[0],curp[1]),list=edges.get(k);if(!list||!list.length)break;let nx=list.pop();if(!list.length)edges.delete(k);ring.push(nx);curp=nx;if(curp[0]===sp[0]&&curp[1]===sp[1])break;}if(ring.length>=4)rings.push(ring);}
     if(!rings.length||!count)continue;rings.sort((a,b)=>Math.abs(ringArea(b))-Math.abs(ringArea(a)));
     let coords=rings.map(r=>r.map(p=>{let sm=nodePos.get(key(p[0],p[1]))||p;return[d.xmin+sm[0]*d.px,d.ymax-sm[1]*d.py];}));
@@ -13882,7 +14020,7 @@ function _cgGerarZonas(ev){
     let mu=sum/count,sdz=Math.sqrt(Math.max(0,sum2/count-mu*mu));features.push({type:'Feature',properties:{ZG:features.length+1,classe:cz+1,iv_medio:mu,iv_dp:sdz,pixels:count},geometry:{type:'Polygon',coordinates:coords}});}
   let assigned=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]>=0)assigned++;
   post('Finalizando a prévia…',94);
-  self.postMessage({type:'done',features:features,metrics:{coverage,classes:best.k,inputSd:sd,lo,hi,assignedPixels:assigned,insidePixels:insideN,coverageLabels:100*assigned/insideN}});
+  self.postMessage({type:'done',features:features,metrics:{coverage,classes:best.k,inputSd:sd,lo,hi,assignedPixels:assigned,insidePixels:insideN,coverageLabels:100*assigned/insideN,zonasAlvo:K}});
 }`}
 
 
@@ -13893,16 +14031,36 @@ function _satZonasAutoCriarWorker(){
   w._cgUrl=url; // revogada em _satZonasAutoEncerrarWorker
   return w;
 }
+// Lê o índice dentro do perímetro numa grade de até 320 células por lado.
+//  inside : célula encosta no perímetro (define a geometria das zonas)
+//  core   : célula inteira dentro (só estas, menos a 1ª volta de borda, entram
+//           na leitura do IV — a borda misturada com carreador/estrada não
+//           pode desenhar zona)
+//  weights: fração da célula dentro do perímetro (área real de cada zona)
+//  values : média dos pixels sem nuvem que caem na célula
 function _satZonasAutoExtrair(gr,idx){
   const srcBand=(idx==='ndmi')?1:0, b=gr.values[srcBand], bv=gr.values[5];
   const perims=_satZonasAutoPerimetros();if(!perims.length)throw new Error('Não encontrei um perímetro válido. Use “Criar perímetro”.');
-  const fullMask=new Uint8Array(gr.width*gr.height),pp=[];perims.forEach(f=>{const g=f.geometry;if(g.type==='Polygon')pp.push(g.coordinates);else g.coordinates.forEach(p=>pp.push(p));});
-  const fpx=gr.pixelWidth||(gr.xmax-gr.xmin)/gr.width,fpy=gr.pixelHeight||(gr.ymax-gr.ymin)/gr.height;
-  for(let y=0;y<gr.height;y++){const lat=gr.ymax-(y+.5)*fpy;for(let x=0;x<gr.width;x++){const lng=gr.xmin+(x+.5)*fpx,cantos=[[lng,lat],[lng-fpx/2,lat-fpy/2],[lng+fpx/2,lat-fpy/2],[lng+fpx/2,lat+fpy/2],[lng-fpx/2,lat+fpy/2]];for(let p=0;p<pp.length;p++){if(cantos.some(pt=>pointInPolygon(pt,pp[p]))){fullMask[y*gr.width+x]=1;break;}}}}
+  const pp=[];perims.forEach(f=>{const g=f.geometry;if(g.type==='Polygon')pp.push(g.coordinates);else g.coordinates.forEach(p=>pp.push(p));});
+  const caixas=pp.map(p=>{let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;p[0].forEach(c=>{if(c[0]<x0)x0=c[0];if(c[1]<y0)y0=c[1];if(c[0]>x1)x1=c[0];if(c[1]>y1)y1=c[1];});return[x0,y0,x1,y1];});
+  const dentro=(lng,lat)=>{for(let p=0;p<pp.length;p++){const c=caixas[p];if(lng<c[0]||lng>c[2]||lat<c[1]||lat>c[3])continue;if(pointInPolygon([lng,lat],pp[p]))return true;}return false;};
   const sw=gr.width,sh=gr.height,maxSide=320,step=Math.max(1,Math.ceil(Math.max(sw,sh)/maxSide));
-  const w=Math.ceil(sw/step),h=Math.ceil(sh/step),values=new Float32Array(w*h),inside=new Uint8Array(w*h),valid=new Uint8Array(w*h);
-  let k=0;for(let y=0;y<h;y++){let sy=Math.min(sh-1,Math.floor((y+.5)*step));for(let x=0;x<w;x++,k++){let sx=Math.min(sw-1,Math.floor((x+.5)*step)),si=sy*sw+sx;inside[k]=fullMask[si]?1:0;let val=b[sy][sx];if(inside[k]&&(!bv||bv[sy][sx]===1)&&val!=null&&isFinite(val)){valid[k]=1;values[k]=val;}else values[k]=NaN;}}
-  return{w,h,values,inside,valid,xmin:gr.xmin,ymax:gr.ymax,px:(gr.xmax-gr.xmin)/w,py:(gr.ymax-gr.ymin)/h};
+  const w=Math.ceil(sw/step),h=Math.ceil(sh/step),N=w*h,px=(gr.xmax-gr.xmin)/w,py=(gr.ymax-gr.ymin)/h;
+  const values=new Float32Array(N),inside=new Uint8Array(N),valid=new Uint8Array(N),core=new Uint8Array(N),weights=new Float32Array(N);
+  for(let y=0;y<h;y++){const lat=gr.ymax-(y+.5)*py;for(let x=0;x<w;x++){const lng=gr.xmin+(x+.5)*px,k=y*w+x;
+    let c=0;if(dentro(lng,lat))c++;if(dentro(lng-px/2,lat-py/2))c++;if(dentro(lng+px/2,lat-py/2))c++;if(dentro(lng+px/2,lat+py/2))c++;if(dentro(lng-px/2,lat+py/2))c++;
+    if(!c)continue;inside[k]=1;
+    if(c===5){core[k]=1;weights[k]=1;continue;}
+    let f=0;for(let a=0;a<4;a++)for(let e=0;e<4;e++)if(dentro(lng-px/2+(a+.5)*px/4,lat-py/2+(e+.5)*py/4))f++;
+    weights[k]=Math.max(.02,f/16);}}
+  const soma=new Float64Array(N),cnt=new Uint32Array(N);
+  for(let sy=0;sy<sh;sy++){const cy=Math.min(h-1,Math.floor((sy+.5)*h/sh)),row=b[sy],rv=bv?bv[sy]:null;
+    for(let sx=0;sx<sw;sx++){const k=cy*w+Math.min(w-1,Math.floor((sx+.5)*w/sw));if(!inside[k])continue;if(rv&&rv[sx]!==1)continue;const val=row[sx];if(val==null||!isFinite(val))continue;soma[k]+=val;cnt[k]++;}}
+  for(let k=0;k<N;k++){if(inside[k]&&cnt[k]){valid[k]=1;values[k]=soma[k]/cnt[k];}else values[k]=NaN;}
+  // faixa de borda fora da leitura do IV: ~20 m (2 voltas de células de 10 m;
+  // 1 volta com células de até 25 m). Talhão pequeno demais cai no núcleo inteiro.
+  const latM=(gr.ymin+gr.ymax)/2,cellM=Math.min(px*111320*Math.cos(latM*Math.PI/180),py*110540);
+  return{w,h,values,inside,valid,core,weights,erode:(cellM<=12?2:(cellM<=25?1:0)),xmin:gr.xmin,ymax:gr.ymax,px,py};
 }
 // Numeração sequencial por vizinhança: cada zona seguinte compartilha divisa
 // com a anterior sempre que possível; sem vizinho livre, salta para a zona
@@ -13945,10 +14103,27 @@ function _satZonasOrdemVizinhanca(feats){
   }
   return seq.map(i=>feats[i]);
 }
-function _satZonasAutoClip(features){
+// Recorta as zonas pelo perímetro. Quando o recorte deixa pedaços soltos de
+// uma zona, o maior continua sendo a zona; os outros (lascas de borda) são
+// unidos à zona vizinha com mais divisa — ou viram zona própria se tiverem ao
+// menos metade da área média pedida. Antes cada lasca virava uma zona.
+function _satZonasAutoClip(features, alvoHa){
   const perim=_satZonasAutoPerimetroUnico(); if(!perim) return features;
-  const out=[];
-  features.forEach(f=>{let pieces=[];try{const r=turf.intersect(f,perim);if(r&&r.geometry){if(r.geometry.type==='Polygon')pieces.push(r.geometry);else if(r.geometry.type==='MultiPolygon')r.geometry.coordinates.forEach(c=>pieces.push({type:'Polygon',coordinates:c}));}}catch(e){}pieces.forEach(g=>{try{if(turf.area({type:'Feature',properties:{},geometry:g})>0)out.push({type:'Feature',properties:Object.assign({},f.properties),geometry:g});}catch(e){}});});
+  const out=[], lascas=[];
+  features.forEach(f=>{let pieces=[];try{const r=turf.intersect(f,perim);if(r&&r.geometry){if(r.geometry.type==='Polygon')pieces.push(r.geometry);else if(r.geometry.type==='MultiPolygon')r.geometry.coordinates.forEach(c=>pieces.push({type:'Polygon',coordinates:c}));}}catch(e){}
+    pieces=pieces.map(g=>{let a=0;try{a=turf.area({type:'Feature',properties:{},geometry:g});}catch(e){}return{g,a};}).filter(p=>p.a>0).sort((p,q)=>q.a-p.a);
+    pieces.forEach((p,i)=>{const ft={type:'Feature',properties:Object.assign({},f.properties),geometry:p.g};if(i===0)out.push(ft);else lascas.push(ft);});});
+  const minHa=Math.max(0,(+alvoHa||0)*0.5);
+  lascas.forEach(l=>{
+    try{
+      if(minHa&&turf.area(l)/10000>=minHa){out.push(l);return;}
+      const lb=turf.bbox(l),buf=turf.buffer(l,1,{units:'meters'});let melhor=-1,maiorA=0;
+      out.forEach((z,i)=>{const zb=turf.bbox(z);if(zb[0]>lb[2]+1e-4||lb[0]>zb[2]+1e-4||zb[1]>lb[3]+1e-4||lb[1]>zb[3]+1e-4)return;try{const x=turf.intersect(buf,z),a=x?turf.area(x):0;if(a>maiorA){maiorA=a;melhor=i;}}catch(e){}});
+      if(melhor<0)return; // lasca isolada (fração de pixel): descartada
+      const u=turf.union(out[melhor],l);
+      if(u&&u.geometry&&u.geometry.type==='Polygon')out[melhor]={type:'Feature',properties:out[melhor].properties,geometry:u.geometry};
+    }catch(e){}
+  });
   const ordem=_satZonasOrdemVizinhanca(out);
   out.length=0; ordem.forEach(f=>out.push(f));
   out.forEach((f,i)=>{f.properties.ZG=i+1;f.properties.area_ha=+(turf.area(f)/10000).toFixed(2);});
@@ -13972,19 +14147,19 @@ async function satZonasAutoGerar(){
     if(!(areaHa>0))throw new Error('Não consegui calcular a área do perímetro.');
     const modo=document.getElementById('satz-auto-modo').value,areaAlvo=Math.max(.2,+document.getElementById('satz-auto-area').value||5),num=Math.max(2,+document.getElementById('satz-auto-numero').value||6);
     const nAlvo=modo==='numero'?num:Math.max(2,Math.round(areaHa/areaAlvo));
-    const insideN=d.inside.reduce((s,x)=>s+x,0),targetCells=Math.max(8,insideN/nAlvo);
+    let insideW=0;for(let i=0;i<d.inside.length;i++)if(d.inside[i])insideW+=d.weights[i];const targetCells=Math.max(8,insideW/nAlvo);
     const complexidade=(document.getElementById('satz-auto-complexidade')||{}).value||'media',cfg={baixa:{classes:3,maxSd:.10,labelSmooth:2,prunePasses:3,boundarySmooth:3},media:{classes:4,maxSd:.08,labelSmooth:2,prunePasses:2,boundarySmooth:2},alta:{classes:5,maxSd:.05,labelSmooth:1,prunePasses:1,boundarySmooth:1}}[complexidade]||{classes:4,maxSd:.08,labelSmooth:2,prunePasses:2,boundarySmooth:2};
     worker=_satZonasAutoCriarWorker();S.satZonasAuto.worker=worker;
-    const result=await new Promise((resolve,reject)=>{S.satZonasAuto._abortar=()=>reject(erroCancelado());worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){if(st)st.textContent=m.stage+' '+m.p+'%';}else if(m.type==='error'){reject(new Error(m.message||'Falha no motor de zonas.'));}else resolve(m);};worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));worker.postMessage({w:d.w,h:d.h,inside:d.inside.buffer,valid:d.valid.buffer,values:d.values.buffer,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py,targetCells,maxClasses:cfg.classes,maxZoneSd:cfg.maxSd,labelSmooth:cfg.labelSmooth,prunePasses:cfg.prunePasses,boundarySmooth:cfg.boundarySmooth,fidelity:+document.getElementById('satz-auto-fid').value||70,minCoverage:80},[d.inside.buffer,d.valid.buffer,d.values.buffer]);});
+    const result=await new Promise((resolve,reject)=>{S.satZonasAuto._abortar=()=>reject(erroCancelado());worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){if(st)st.textContent=m.stage+' '+m.p+'%';}else if(m.type==='error'){reject(new Error(m.message||'Falha no motor de zonas.'));}else resolve(m);};worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));worker.postMessage({w:d.w,h:d.h,inside:d.inside.buffer,valid:d.valid.buffer,values:d.values.buffer,core:d.core.buffer,weights:d.weights.buffer,erode:d.erode,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py,targetCells,targetZones:nAlvo,maxClasses:cfg.classes,maxZoneSd:cfg.maxSd,labelSmooth:cfg.labelSmooth,prunePasses:cfg.prunePasses,boundarySmooth:cfg.boundarySmooth,fidelity:+document.getElementById('satz-auto-fid').value||70,minCoverage:80},[d.inside.buffer,d.valid.buffer,d.values.buffer,d.core.buffer,d.weights.buffer]);});
     if(cancelado())throw erroCancelado();
     _satZonasAutoEncerrarWorker();
-    const feats=_satZonasAutoClip(result.features);if(!feats.length)throw new Error('O processamento não produziu polígonos válidos.');
+    const feats=_satZonasAutoClip(result.features, areaHa/nAlvo);if(!feats.length)throw new Error('O processamento não produziu polígonos válidos.');
     const gj={type:'FeatureCollection',features:feats};S.satZonasAuto.resultado={geojson:gj,metrics:result.metrics,fonte:_satZonasAutoNomeCaptura(c),idx:_satRotuloIdx(idx)};
     S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · IV '+f.properties.iv_medio.toFixed(3))}).addTo(S.map);
     try{S.satZonasAuto.preview.bringToFront();}catch(e){}
     const areas=feats.map(f=>f.properties.area_ha),meanA=areas.reduce((s,x)=>s+x,0)/areas.length,hom=feats.reduce((s,f)=>s+f.properties.iv_dp,0)/feats.length;
     const pior=Math.max(...feats.map(f=>f.properties.iv_dp));
-    const met=document.getElementById('satz-auto-metricas');if(met){met.innerHTML='<b>'+feats.length+' zonas operacionais</b><br>'+result.metrics.classes+' classes de variabilidade · cobertura útil '+result.metrics.coverage.toFixed(0)+'%<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+meanA.toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha<br>Desvio-padrão do IV: média '+hom.toFixed(3)+' · maior '+pior.toFixed(3)+' · limite '+cfg.maxSd.toFixed(2);met.style.display='block';}
+    const met=document.getElementById('satz-auto-metricas');if(met){met.innerHTML='<b>'+feats.length+' zonas operacionais</b> · pedido: '+nAlvo+' zonas de '+(areaHa/nAlvo).toFixed(2)+' ha<br>'+result.metrics.classes+' classes de variabilidade · cobertura útil '+result.metrics.coverage.toFixed(0)+'%<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+meanA.toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha<br>Desvio-padrão do IV: média '+hom.toFixed(3)+' · maior '+pior.toFixed(3)+' · limite '+cfg.maxSd.toFixed(2);met.style.display='block';}
     if(st)st.textContent='Prévia pronta. Revise os limites no mapa antes de aceitar.';const ac=document.getElementById('satz-auto-aceitar');if(ac)ac.style.display='';
   }catch(e){
     if(e&&e.cancelado){ if(st&&!S.satZonasAuto.rodando)st.textContent='Geração cancelada.'; }
