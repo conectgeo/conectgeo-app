@@ -9096,18 +9096,27 @@ function _satzClasseCopiar(de, para){
 // 3 baixa estável · 4 instável) ou "Nível" (1 alto · 2 médio · 3 baixo vigor).
 const SATZ_ESTAB_ROTULOS=['Alta estável','Média estável','Baixa estável','Instável'];
 const SATZ_NIVEL_ROTULOS=['Alto vigor','Médio vigor','Baixo vigor'];
-function _satzClasseTipo(it){ const s=String((it&&it.classeIdx)||''); return /^Estab/i.test(s)?'estab':(/^N[íi]vel/i.test(s)?'nivel':''); }
+// Base "imagem selecionada": classeIdx começa com "Vigor"; o número de classes
+// (classeK) sai dos dados. Numeração sempre do maior para o menor vigor, com as
+// mesmas cores (azul alto · verde médio · amarelo baixo · laranja · vermelho).
+const SATZ_VIGOR_NUMEROS={1:[2],2:[1,3],3:[1,2,3],4:[1,2,3,4],5:[1,2,3,4,5]};
+const SATZ_VIGOR_ROT={1:{2:'Talhão uniforme'},2:{1:'Alto vigor',3:'Baixo vigor'},3:{1:'Alto vigor',2:'Médio vigor',3:'Baixo vigor'},4:{1:'Alto vigor',2:'Médio-alto',3:'Médio-baixo',4:'Baixo vigor'},5:{1:'Muito alto',2:'Alto vigor',3:'Médio vigor',4:'Baixo vigor',5:'Muito baixo'}};
+const SATZ_VIGOR_SIGLA={1:{2:'Uniforme'},2:{1:'Alto',3:'Baixo'},3:{1:'Alto',2:'Médio',3:'Baixo'},4:{1:'Alto',2:'Méd-alto',3:'Méd-baixo',4:'Baixo'},5:{1:'M. alto',2:'Alto',3:'Médio',4:'Baixo',5:'M. baixo'}};
+function _satzRotuloVigor(k,classe){ const t=SATZ_VIGOR_ROT[k]; return (t&&t[classe])||('Classe '+classe); }
+function _satzClasseTipo(it){ const s=String((it&&it.classeIdx)||''); return /^Estab/i.test(s)?'estab':(/^N[íi]vel/i.test(s)?'nivel':(/^Vigor/i.test(s)?'vigor':'')); }
 function _satzClasseRotulo(it){
   if(!it || !it.classe) return '';
   const t=_satzClasseTipo(it);
   if(t==='estab') return (SATZ_ESTAB_ROTULOS[it.classe-1]||('Classe '+it.classe))+' · '+it.classeIdx+' (Automático)';
   if(t==='nivel') return (SATZ_NIVEL_ROTULOS[it.classe-1]||('Classe '+it.classe))+' · '+it.classeIdx+' (Automático, sem estabilidade)';
+  if(t==='vigor') return _satzRotuloVigor(it.classeK,it.classe)+' · '+it.classeIdx+' (Automático, imagem selecionada)';
   return 'Classe '+it.classe+(it.classeK?(' de '+it.classeK):'')+(it.classeIdx?(' · '+it.classeIdx):'')+' (1 = menor vigor)';
 }
 function _satzClasseSigla(it){
   const t=_satzClasseTipo(it);
   if(t==='estab') return ['Alta','Média','Baixa','Instável'][it.classe-1]||('C'+(+it.classe));
   if(t==='nivel') return ['Alto','Médio','Baixo'][it.classe-1]||('C'+(+it.classe));
+  if(t==='vigor'){ const m=SATZ_VIGOR_SIGLA[it.classeK]; return (m&&m[it.classe])||('C'+(+it.classe)); }
   return 'C'+(+it.classe);
 }
 // caminho (dentro do bucket "arquivos") do geojson das zonas oficiais atuais
@@ -9519,10 +9528,43 @@ function satZonasParar(){
   _satZonasDesenhar();
 }
 
+// Antes de começar qualquer ferramenta, desliga a que estava ativa. Sem isso, uma
+// ferramenta recusada (ex.: "Cortar" sem zonas) deixava o desenho de polígono
+// ligado, e a "linha de corte" virava uma zona fininha; e "Novo polígono" depois
+// de "Retirar área" virava um buraco.
+function _satzPararFerramentas(){
+  if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId);
+  if(S.satZonas.drawer){ try{ S.satZonas.drawer.disable(); }catch(e){} S.satZonas.drawer=null; }
+  if(S.satZonas.cortador){ try{ S.satZonas.cortador.disable(); }catch(e){} S.satZonas.cortador=null; }
+  S.satZonas._modoAnel=false;
+}
+// Sem zonas no desenho, o perímetro vira a zona de partida (para cortar ou retirar área).
+function _satzPerimetroComoZonaInicial(){
+  if(S.satZonas.itens.length) return true;
+  const p=(S.satZonasAuto&&S.satZonasAuto.perimetro&&S.satZonasAuto.perimetro.features&&S.satZonasAuto.perimetro.features.length)?S.satZonasAuto.perimetro:(S.modeloB&&S.modeloB.perimetro);
+  if(!p||!p.features||!p.features.length) return false;
+  _satZonasEmpilharHistorico();
+  p.features.forEach(f=>{
+    const g=f&&f.geometry; if(!g) return;
+    const pecas=g.type==='Polygon'?[g]:(g.type==='MultiPolygon'?g.coordinates.map(c=>({ type:'Polygon', coordinates:c })):[]);
+    pecas.forEach(geom=>{
+      let layer; try{ layer=L.geoJSON(geom).getLayers()[0]; }catch(e){ return; }
+      if(!layer) return;
+      S.satZonas.grupo.addLayer(layer); S.satZonas.seq++;
+      const cor=SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
+      layer.setStyle && layer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
+      const item={ id:'z'+S.satZonas.seq, nome:_satZonasProximoNumero(), cor, layer };
+      layer._satzId=item.id; S.satZonas.itens.push(item); _satZonasAnexarEventos(item);
+    });
+  });
+  if(!S.satZonas.itens.length){ S.satZonas.historico.pop(); return false; }
+  _satZonasReferenciaEsconder();
+  renderSatzLista();
+  return true;
+}
 function satZonasComecarPoligono(){
   if(!S.satZonas.ativo){ satZonasIniciar(); }
-  if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId);
-  if(S.satZonas.cortador){ S.satZonas.cortador.disable(); S.satZonas.cortador=null; }
+  _satzPararFerramentas();
   S.satZonas.drawer = new L.Draw.Polygon(S.map, {
     shapeOptions:{ color:'#222', weight:2, fillOpacity:0.15 },
     showArea:true, metric:['ha','m']
@@ -9537,9 +9579,7 @@ function satZonasComecarPoligono(){
 // L.Circle geraria um objeto especial que não integraria com o resto.
 function satZonasComecarCirculo(){
   if(!S.satZonas.ativo){ satZonasIniciar(); }
-  if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId);
-  if(S.satZonas.cortador){ S.satZonas.cortador.disable(); S.satZonas.cortador=null; }
-  if(S.satZonas.drawer){ try{ S.satZonas.drawer.disable(); }catch(e){} S.satZonas.drawer=null; }
+  _satzPararFerramentas();
   if(typeof turf==='undefined'){ toast('Biblioteca de geometria (turf) não carregou — verifique a internet.','err'); return; }
   toast('Clique no centro do pivô e arraste até a borda.','ok', 4000);
   S.satZonas.drawer = new L.Draw.Circle(S.map, {
@@ -9555,13 +9595,15 @@ function satZonasComecarCirculo(){
 // A área do anel é subtraída da zona pai — a área real (em ha) diminui.
 function satZonasComecarAnel(){
   if(!S.satZonas.ativo){ satZonasIniciar(); }
-  if(!S.satZonas.itens.length){ toast('Desenhe pelo menos uma zona antes de criar um anel.','wrn'); return; }
+  _satzPararFerramentas();
   if(typeof turf==='undefined'){ toast('Biblioteca de geometria (turf) não carregou — verifique a internet.','err'); return; }
-  if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId);
-  if(S.satZonas.cortador){ S.satZonas.cortador.disable(); S.satZonas.cortador=null; }
-  if(S.satZonas.drawer){ try{ S.satZonas.drawer.disable(); }catch(e){} S.satZonas.drawer=null; }
+  let msg='Desenhe o polígono da exclusão DENTRO de uma zona (ex: benfeitoria, mata, açude).';
+  if(!S.satZonas.itens.length){
+    if(!_satzPerimetroComoZonaInicial()){ toast('Desenhe uma zona ou crie o perímetro antes de retirar uma área.','wrn'); return; }
+    msg='Sem zonas no desenho: o perímetro virou a zona 1. Desenhe a área a retirar dentro dele.';
+  }
   S.satZonas._modoAnel = true; // marca que o próximo polígono desenhado é um anel
-  toast('Desenhe o polígono da exclusão DENTRO de uma zona (ex: benfeitoria, mata, açude).','ok', 5000);
+  toast(msg,'ok', 5000);
   S.satZonas.drawer = new L.Draw.Polygon(S.map, {
     shapeOptions:{ color:'#c47d00', weight:2, dashArray:'5,4', fillOpacity:0.2, fillColor:'#c47d00' },
     showArea:true, metric:['ha','m']
@@ -9576,10 +9618,8 @@ function _satZonasAplicarAnel(anelLayer){
     // acha a zona que CONTÉM o anel (usa o centroide do anel pra decidir)
     const centro = turf.centroid(anelGeo);
     const alvo = S.satZonas.itens.find(it=>{
-      try{
-        const poli = turf.polygon(_satzGeometryDeLayer(it.layer).coordinates);
-        return turf.booleanPointInPolygon(centro, poli);
-      }catch(e){ return false; }
+      try{ return turf.booleanPointInPolygon(centro, turf.feature(_satzGeometryDeLayer(it.layer))); }   // aceita zona de várias partes
+      catch(e){ return false; }
     });
     if(!alvo){ toast('O anel precisa estar DENTRO de uma zona existente.','wrn'); return; }
 
@@ -9633,6 +9673,15 @@ function _satZonasAoCriar(e){
       toast('Erro ao criar o círculo. Tente novamente.','err');
       return;
     }
+  }
+  if(e.layerType==='polygon' && typeof turf!=='undefined'){
+    try{
+      const f=layer.toGeoJSON(), A=turf.area(f), Pm=turf.length(turf.polygonToLine(f),{ units:'meters' });
+      if(Pm>0 && 4*Math.PI*A/(Pm*Pm)<0.05 && 2*A/Pm<15){
+        toast('Esse polígono ficou fino demais (parece uma linha) e não foi criado. Para dividir uma zona, use “Cortar com linha”.','wrn',7000);
+        return;
+      }
+    }catch(errFino){}
   }
   _satZonasEmpilharHistorico(); // guarda o estado de ANTES desta zona nova existir
 
@@ -10130,11 +10179,14 @@ function satZonasExcluirUma(id){
 // preservando >99% da área original em teste isolado.
 function satZonasCortarComLinha(){
   if(!S.satZonas.ativo){ satZonasIniciar(); }
-  if(!S.satZonas.itens.length){ toast('Desenhe pelo menos uma zona antes de cortar.','wrn'); return; }
+  _satzPararFerramentas();
   if(typeof turf==='undefined'){ toast('Biblioteca de geometria (turf) não carregou — verifique a internet.','err'); return; }
-  if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId);
-  if(S.satZonas.drawer){ S.satZonas.drawer.disable(); S.satZonas.drawer=null; }
-  toast('Desenhe uma linha atravessando a zona que quer dividir.','ok',4000);
+  let msg='Desenhe uma linha atravessando a zona que quer dividir.';
+  if(!S.satZonas.itens.length){
+    if(!_satzPerimetroComoZonaInicial()){ toast('Desenhe uma zona ou crie o perímetro antes de cortar.','wrn'); return; }
+    msg='Sem zonas no desenho: o perímetro virou a zona 1. Desenhe a linha atravessando o talhão.';
+  }
+  toast(msg,'ok',5000);
   S.satZonas.cortador = new L.Draw.Polyline(S.map, { shapeOptions:{ color:'#c0392b', weight:3, dashArray:'4,4' } });
   S.satZonas.cortador.enable();
 }
@@ -10145,7 +10197,7 @@ function _satZonasAplicarCorte(linhaLayer){
     const linhaGeo = linhaLayer.toGeoJSON();
     // acha a(s) zona(s) cuja área a linha realmente atravessa (interseção não-vazia)
     const alvos = S.satZonas.itens.filter(it=>{
-      try{ return turf.booleanIntersects(linhaGeo, turf.polygon(_satzGeometryDeLayer(it.layer).coordinates)); }
+      try{ return turf.booleanIntersects(linhaGeo, turf.feature(_satzGeometryDeLayer(it.layer))); }   // aceita zona de várias partes
       catch(e){ return false; }
     });
     if(!alvos.length){ toast('A linha não passou por cima de nenhuma zona — nada foi cortado.','wrn'); return; }
@@ -10172,7 +10224,8 @@ function _satZonasAplicarCorte(linhaLayer){
       const pecas = resultado.geometry.type==='MultiPolygon'
         ? resultado.geometry.coordinates.map(c=>({ type:'Polygon', coordinates:c }))
         : [resultado.geometry];
-      if(pecas.length<2) return; // não cortou em duas partes de verdade
+      const nOrig = poligonoGeo.type==='MultiPolygon' ? poligonoGeo.coordinates.length : 1;
+      if(pecas.length<=nOrig) return; // não cortou em mais partes de verdade
       cortouAlgo=true;
 
       // remove a zona original e cria uma zona nova pra cada peça. Numeração
@@ -10189,7 +10242,8 @@ function _satZonasAplicarCorte(linhaLayer){
         // zona com classe de vigor: as peças herdam a classe (e a cor dela)
         const cor=it.classe ? _satzCorClasse(it.classe) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
         novaLayer.setStyle && novaLayer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
-        const nome = (i===0) ? it.nome : _satZonasProximoNumero();
+        // a "zona sem ID" (perímetro carregado como zona) não tem nome: as peças ganham número
+        const nome = (i===0 && !it.semId && it.nome) ? it.nome : _satZonasProximoNumero();
         const novoItem=_satzClasseCopiar(it, { id:'z'+S.satZonas.seq, nome, cor, layer:novaLayer });
         novaLayer._satzId=novoItem.id;
         S.satZonas.itens.push(novoItem);
@@ -13396,6 +13450,7 @@ document.getElementById('sel-depth-right').addEventListener('change',function(){
 // ═══════════════════════════════════════════════════════════════════════════
 S.satZonasAuto={ worker:null, preview:null, resultado:null, rodando:false, perimetro:null, perimetroLayer:null, perimetroDrawer:null, perimetroEditando:false, perimetroSujo:false };
 
+function _satZonasAutoSemImagem(){ const c=S.sat.capturas[S.sat.atual]; return !c||_satIdxEfetivo(c)==='rgb'; }
 function satZonasAutoAtualizarModo(){
   const modo=(document.getElementById('satz-auto-modo')||{}).value||'area', auto=modo==='auto';
   const ar=document.getElementById('satz-auto-area-row'), nr=document.getElementById('satz-auto-numero-row');
@@ -13407,7 +13462,12 @@ function satZonasAutoAtualizarModo(){
   const cx=document.getElementById('satz-auto-caixa'); if(cx) cx.style.width=auto?'min(640px,94vw)':'min(520px,96vw)';
   const f=document.getElementById('satz-auto-fonte'); if(f) f.textContent=auto?'Automático · uma imagem por ciclo, sem usar a imagem selecionada':_satZonasAutoNomeCaptura(S.sat.capturas[S.sat.atual]);
   if(auto){ _satAutoPrepararPainel(); return; }
-  const g=document.getElementById('satz-auto-gerar'); if(g&&!S.satZonasAuto.rodando){ g.disabled=false; g.style.opacity=''; }
+  const semImg=_satZonasAutoSemImagem();
+  const g=document.getElementById('satz-auto-gerar'); if(g&&!S.satZonasAuto.rodando){ g.disabled=semImg; g.style.opacity=semImg?'.55':''; g.textContent=S.satZonasAuto.resultado?'Gerar novamente':'Gerar prévia'; }
+  const st=document.getElementById('satz-auto-status');
+  if(st&&!S.satZonasAuto.rodando&&!S.satZonasAuto.resultado) st.textContent=semImg
+    ?'Este modo usa a imagem selecionada: escolha uma imagem EVI ou NDMI no calendário. O modo Automático não precisa de imagem.'
+    :'A geração cria uma prévia e não altera as zonas oficiais.';
 }
 function _satZonasAutoNomeCaptura(c){
   if(!c) return 'Nenhuma imagem selecionada';
@@ -13416,11 +13476,10 @@ function _satZonasAutoNomeCaptura(c){
 }
 function satZonasAutoAbrir(){
   const c=S.sat.capturas[S.sat.atual];
-  const modoAuto=((document.getElementById('satz-auto-modo')||{}).value)==='auto';
-  if(!modoAuto){
-    if(!c){ toast('Selecione uma imagem antes de gerar zonas.','wrn'); return; }
-    if(_satIdxEfetivo(c)==='rgb'){ toast('Selecione EVI ou NDMI. RGB não representa uma escala contínua de vegetação.','wrn'); return; }
-  }
+  // Sem imagem EVI/NDMI selecionada, o modal abre no Automático (que não usa a
+  // imagem). "Tamanho médio" e "Número de zonas" continuam pedindo a imagem.
+  const selModo=document.getElementById('satz-auto-modo');
+  if(_satZonasAutoSemImagem()&&selModo&&selModo.value!=='auto') selModo.value='auto';
   const m=document.getElementById('satz-auto-modal');
   const f=document.getElementById('satz-auto-fonte'); if(f) f.textContent=_satZonasAutoNomeCaptura(c);
   const st=document.getElementById('satz-auto-status'); if(st) st.textContent='A geração cria uma prévia e não altera as zonas oficiais.';
@@ -14643,12 +14702,15 @@ async function _satAutoParse(buf){
   if(!_parse) throw new Error('biblioteca georaster indisponível');
   return _parse(buf);
 }
-async function _satAutoComposicao(c){
-  const datas=(c.janela&&c.janela.datas)||[];
-  const chave=S.tokenAtual+'|'+c.janela.a+'|'+c.janela.b+'|'+datas.join(',');
+// Filtro de nuvem: o mesmo padrão da Média de Safras (até 30% de nuvem, ≥ 80% do
+// talhão visível). Se nenhuma cena passar, uma 2ª tentativa mais tolerante (60%/50%).
+const SATAUTO_FILTRO={ normal:{ nuvem_max:30, cobertura_min:80 }, tolerante:{ nuvem_max:60, cobertura_min:50 } };
+async function _satAutoComposicao(c, tolerante){
+  const datas=(c.janela&&c.janela.datas)||[], filtro=tolerante?SATAUTO_FILTRO.tolerante:SATAUTO_FILTRO.normal;
+  const chave=S.tokenAtual+'|'+c.janela.a+'|'+c.janela.b+'|'+datas.join(',')+'|'+(tolerante?'t':'n');
   if(S.satAuto.cache[chave]) return S.satAuto.cache[chave];
   const corpo=Object.assign({ token:S.tokenAtual, action:'mediaSafras', inicio:_satAutoISO(c.janela.a), fim:_satAutoISO(c.janela.b), mes_inicio:null, mes_fim:null,
-    indice:'evi', req_id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,7), nuvem_max:80, cobertura_min:30, datas:datas.length?datas:null },_satPerimetroBuscaPayload());
+    indice:'evi', req_id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,7), nuvem_max:filtro.nuvem_max, cobertura_min:filtro.cobertura_min, datas:datas.length?datas:null },_satPerimetroBuscaPayload());
   const { data, error } = await sb.functions.invoke(SAT_FN,{ body:corpo });
   if(error) throw await _satErroResposta(error);
   if(!data||!data.ok) throw new Error(String((data&&data.erro)||'Falha ao montar a imagem do ciclo.'));
@@ -14659,6 +14721,35 @@ async function _satAutoComposicao(c){
   const r={ gr, nMedio:(data.n_medio!=null&&isFinite(+data.n_medio))?+data.n_medio:null, nCenas:(usadas?usadas.length:_smContagem(data,['n_cenas','total_cenas','qtd_cenas','count','n_usadas'])) };
   S.satAuto.cache[chave]=r;
   return r;
+}
+function _satAutoEh429(m){ return /\b429\b|too many requests|rate limit|limite de requisi/i.test(String(m||'')); }
+function _satAutoErroCurto(m){
+  const t0=String(m||'');
+  if(_satAutoEh429(t0)) return 'o serviço de imagens atingiu o limite de requisições. Espere um minuto e clique em “Tentar de novo”.';
+  let t=t0.replace(/^Error:\s*/,''); const k=t.indexOf('{'); if(k>10) t=t.slice(0,k);
+  return t.replace(/[\s:(]+$/,'').trim().slice(0,140)||'falha desconhecida';
+}
+// monta a imagem de um ciclo: espera e tenta de novo no 429; sem cena com o filtro
+// normal, tenta o tolerante. Devolve true/false e deixa c.erro com o motivo curto.
+async function _satAutoMontarCiclo(c, avisar, cancelado){
+  const esp=S.satAuto.espera||{}, limite=esp.limite||[20000,40000,60000], dorme=ms=>new Promise(r=>setTimeout(r,ms));
+  let ultimo='';
+  for(const tolerante of [false,true]){
+    let n429=0, outras=0;
+    for(;;){
+      if(cancelado()) return false;
+      try{ c.comp=await _satAutoComposicao(c,tolerante); c.tolerante=tolerante; c.erro=null; return true; }
+      catch(e){
+        ultimo=String((e&&e.message)||e);
+        if(_satAutoEh429(ultimo)&&n429<limite.length){ avisar('Limite de requisições do serviço de imagens: aguardando '+Math.round(limite[n429]/1000)+' s para continuar ('+c.nome+')…'); await dorme(limite[n429]); n429++; continue; }
+        if(!_satAutoEh429(ultimo)&&outras<1){ outras++; await dorme(esp.repetir||3000); continue; }
+        break;
+      }
+    }
+    if(_satAutoEh429(ultimo)) break;          // limite: afrouxar o filtro de nuvem não resolve
+  }
+  c.erro=_satAutoErroCurto(ultimo);
+  return false;
 }
 // média dos pixels válidos de uma banda em cada célula da grade de zonas
 function _satAutoAmostrar(gr, banda, g){
@@ -14758,18 +14849,18 @@ function _satAutoPreencherValores(P,g){
 function _satAutoPreencherClasses(cls,g){
   const w=g.w,h=g.h,n=w*h;
   for(let pass=0;pass<Math.max(w,h);pass++){ let falta=0,mud=0; const out=new Int8Array(cls);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const i=y*w+x; if(!g.inside[i]||cls[i]>=0) continue; const ct=[0,0,0,0]; let tem=false;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const i=y*w+x; if(!g.inside[i]||cls[i]>=0) continue; const ct=[0,0,0,0,0,0]; let tem=false;
       for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){ const q=cls[yy*w+xx]; if(q>=0){ ct[q]++; tem=true; } }
-      if(tem){ let b=0; for(let k=1;k<4;k++) if(ct[k]>ct[b]) b=k; out[i]=b; mud++; } else falta++; }
+      if(tem){ let b=0; for(let k=1;k<6;k++) if(ct[k]>ct[b]) b=k; out[i]=b; mud++; } else falta++; }
     cls.set(out); if(!falta||!mud) break; }
   for(let i=0;i<n;i++) if(g.inside[i]&&cls[i]<0) cls[i]=1;
 }
 function _satAutoMaioria(cls,g,passes){
   const w=g.w,h=g.h;
   for(let pass=0;pass<passes;pass++){ const out=new Int8Array(cls); let ch=0;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const i=y*w+x, z=cls[i]; if(!g.inside[i]||z<0) continue; const ct=[0,0,0,0];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const i=y*w+x, z=cls[i]; if(!g.inside[i]||z<0) continue; const ct=[0,0,0,0,0,0];
       for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){ const j=yy*w+xx; if(g.inside[j]&&cls[j]>=0) ct[cls[j]]++; }
-      let b=z; for(let k=0;k<4;k++) if(ct[k]>ct[b]) b=k;
+      let b=z; for(let k=0;k<6;k++) if(ct[k]>ct[b]) b=k;
       if(b!==z&&ct[b]>=5&&ct[z]<=3){ out[i]=b; ch++; } }
     cls.set(out); if(!ch) break; }
 }
@@ -14823,14 +14914,116 @@ function _satAutoCombinar(an){
   r.cvCiclos=_satAutoMediana(usados.map(c=>c.prep.sd));
   const fmt=v=>v.toFixed(2).replace('.',',');
   r.bloqueio=null; r.aviso=null;
-  if(!(r.cvCiclos>=3)) r.bloqueio='Talhão uniforme: a variação dentro de cada ciclo fica abaixo de 3% (CV '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'%). Zonas por manchas não são recomendadas.';
+  r.alerta=null;   // aviso forte: não trava a geração, mas fica registrado no estudo
+  if(!(r.cvCiclos>=3)) r.alerta='Talhão uniforme: a variação dentro de cada ciclo fica abaixo de 3% (CV '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'%). As zonas podem sair, mas a diferença entre elas é pequena.';
   else if(r.modo==='estab'){
-    if(!(r.concMedia>=0.3)) r.bloqueio='Padrão fraco: os ciclos não repetem as mesmas manchas (concordância '+(isFinite(r.concMedia)?fmt(r.concMedia):'–')+'). Tire os ciclos que destoam ou não use zonas por manchas.';
+    if(!(r.concMedia>=0.3)) r.alerta='Padrão fraco: as manchas mudam de um ciclo para outro (concordância '+(isFinite(r.concMedia)?fmt(r.concMedia):'–')+'). As zonas vão sair com muita área “Instável” ou “Média estável”. Confira os ciclos com concordância baixa: nuvem, falha, replantio ou outra cultura podem explicar.';
     else if(r.concMedia<0.5) r.aviso='Padrão moderado (concordância '+fmt(r.concMedia)+'): confira os ciclos que destoam antes de gerar.';
   }else r.aviso='Estabilidade entre safras não verificada: com '+r.n+' ciclo'+(r.n===1?'':'s')+' as zonas mostram só o nível de vigor. Use 3 ou mais para ver a estabilidade.';
   return r;
 }
 
+// ── Base "imagem selecionada": variabilidade espacial de uma imagem ──────────
+// A imagem (de preferência uma Média de Safras) vira % da mediana do talhão,
+// sem a faixa de borda e suavizada. Um agrupamento fuzzy (FCM) testa de 2 a 5
+// classes e o número sai do FPI + NCE (com teto pela variação da imagem e, em
+// empate técnico, o menor número). Variação < 3%: talhão uniforme, uma classe.
+function _satAutoFcm(v,k){
+  const n=v.length, s=Float64Array.from(v).sort(), q=p=>s[Math.min(n-1,Math.floor(p*n))];
+  const c=[]; for(let z=0;z<k;z++) c.push(q((z+.5)/k));
+  const U=new Float64Array(n*k);
+  for(let it=0;it<60;it++){
+    for(let i=0;i<n;i++) for(let z=0;z<k;z++){ let den=0; const dz=Math.max(1e-9,Math.abs(v[i]-c[z])); for(let t=0;t<k;t++) den+=Math.pow(dz/Math.max(1e-9,Math.abs(v[i]-c[t])),2); U[i*k+z]=1/den; }
+    let d=0; for(let z=0;z<k;z++){ let a=0,b=0; for(let i=0;i<n;i++){ const u=U[i*k+z]; a+=u*u*v[i]; b+=u*u; } const nc=b?a/b:c[z]; d=Math.max(d,Math.abs(nc-c[z])); c[z]=nc; }
+    if(d<1e-5) break;
+  }
+  let sq=0,en=0; for(let i=0;i<n*k;i++){ sq+=U[i]*U[i]; if(U[i]>0) en+=U[i]*Math.log(U[i]); }
+  const fpi=1-(k*sq/n-1)/(k-1), nce=-en/(n*Math.log(k));
+  return { k, fpi, nce, s:fpi+nce, c:c.slice().sort((a,b)=>a-b) };
+}
+function _satAutoClassesImagem(an){
+  const g=an.g, n=g.w*g.h, P=an.prep.P, am=an.amostra;
+  const r={ base:'imagem', usados:[], n:0, modo:'vigor', concMedia:NaN, concSF:NaN, bloqueio:null, aviso:null, alerta:null, M:P };
+  const vs=[]; for(let i=0;i<n;i++) if(an.leit[i]&&isFinite(P[i])) vs.push(P[i]);
+  const sd=_satAutoDesvioAparado(vs); r.cvCiclos=sd;
+  const amv=[]; for(let k=0;k<am.length;k++){ const v=P[am[k]]; if(isFinite(v)) amv.push(v); }
+  let esc=null; r.testes=[];
+  if(sd>=3&&amv.length>=50){
+    const maxK=sd<5?3:(sd<9?4:5);
+    for(let k=2;k<=maxK;k++){ const f=_satAutoFcm(amv,k); let gap=Infinity; for(let j=1;j<f.c.length;j++) gap=Math.min(gap,f.c[j]-f.c[j-1]); f.gapOk=gap>=3; r.testes.push(f); }
+    const val=r.testes.filter(f=>f.gapOk);
+    if(val.length){ const best=val.reduce((a,b)=>b.s<a.s?b:a); esc=val.filter(f=>f.s<=best.s+0.05).sort((a,b)=>a.k-b.k)[0]; }
+  }
+  r.k=esc?esc.k:1; r.fpi=esc?esc.fpi:NaN; r.nce=esc?esc.nce:NaN;
+  const centros=esc?esc.c.slice().sort((a,b)=>b-a):[_satAutoMediana(vs)], numeros=SATZ_VIGOR_NUMEROS[r.k];
+  const cls=new Int8Array(n).fill(-1);
+  for(let i=0;i<n;i++){ if(!an.leit[i]||!isFinite(P[i])) continue; let b=0,bd=Infinity; for(let j=0;j<centros.length;j++){ const d=Math.abs(P[i]-centros[j]); if(d<bd){ bd=d; b=j; } } cls[i]=numeros[b]-1; }
+  _satAutoPreencherClasses(cls,g);
+  for(let i=0;i<n;i++) if(g.inside[i]&&numeros.indexOf(cls[i]+1)<0) cls[i]=numeros[0]-1;   // preenchimento padrão fora das classes
+  _satAutoMaioria(cls,g,1);
+  r.cls=cls;
+  const Wc={}, sv={}, cv={}; let Wtot=0;
+  for(let i=0;i<n;i++){ if(!g.inside[i]||cls[i]<0) continue; const q=cls[i], wi=g.weights[i]; Wc[q]=(Wc[q]||0)+wi; Wtot+=wi; const v=P[i]; if(an.leit[i]&&isFinite(v)){ sv[q]=(sv[q]||0)+v; cv[q]=(cv[q]||0)+1; } }
+  r.classes=numeros.map(num=>({ numero:num, nome:_satzRotuloVigor(r.k,num), cor:SATZ_CLASSE_CORES[num-1], ha:Wtot?an.areaHa*(Wc[num-1]||0)/Wtot:0, vigor:cv[num-1]?sv[num-1]/cv[num-1]:NaN }));
+  if(r.k===1) r.alerta='Talhão uniforme nesta imagem: a variação fica abaixo de 3% (CV '+(isFinite(sd)?sd.toFixed(1).replace('.',','):'–')+'%). Sai uma zona só.';
+  const avisos=['Estabilidade entre safras não verificada: as zonas mostram a variabilidade desta imagem.'];
+  if(!an.media) avisos.push('Imagem de uma data só: reflete aquele momento (nuvem, cultura do ano). A Média de Safras é mais confiável.');
+  else if(an.nMedio!=null&&an.nMedio<5) avisos.push('Média com poucas observações por pixel (N médio '+an.nMedio.toFixed(1).replace('.',',')+'): confiança baixa.');
+  r.aviso=avisos.join(' ');
+  return r;
+}
+function _satAutoBase(){ return ((document.getElementById('satz-auto-base')||{}).value)==='imagem'?'imagem':'safras'; }
+function _satAutoChaveImg(c){ return c?((c.media?'m|':'d|')+c.data+'|'+String(c.url||'').split('?')[0]+'|'+_satIdxEfetivo(c)):''; }
+function satAutoBaseMudou(){
+  const sel=document.getElementById('satz-auto-base'), nova=_satAutoBase(), velha=S.satAuto.base||'safras';
+  if(nova===velha) return;
+  if(S.satZonasAuto.rodando){ if(sel) sel.value=velha; return; }
+  S.satAuto.guardado=S.satAuto.guardado||{};
+  S.satAuto.guardado[velha]={ analise:S.satAuto.analise, comb:S.satAuto.comb, sel:S.satAuto.sel, motivo:S.satAuto.motivo, modoMapa:S.satAuto.modoMapa, resumo:S.satAuto.resumo };
+  _satAutoInvalidarPrevia();
+  const gd=S.satAuto.guardado[nova]||{};
+  S.satAuto.analise=gd.analise||null; S.satAuto.comb=gd.comb||null; S.satAuto.sel=gd.sel||{}; S.satAuto.motivo=gd.motivo||{}; S.satAuto.modoMapa=gd.modoMapa||'final'; S.satAuto.resumo=gd.resumo||'';
+  S.satAuto.base=nova;
+  const am=document.getElementById('satz-auto-areamin'); if(am&&!am.dataset.mexido) am.value=nova==='imagem'?'1':'2';
+  _satAutoPrepararPainel();
+}
+async function _satAutoAnalisarImagem(){
+  if(S.satZonasAuto.rodando) return;
+  const st=document.getElementById('satz-auto-status'), btn=document.getElementById('satz-auto-analisar'), gerar=document.getElementById('satz-auto-gerar');
+  const c=S.sat.capturas[S.sat.atual];
+  if(_satZonasAutoSemImagem()){ if(st) st.textContent='Selecione uma imagem EVI ou NDMI (ou uma Média de Safras) no calendário para usar esta base.'; return; }
+  if(!_satZonasAutoPerimetros().length){ if(st) st.textContent='Não encontrei um perímetro válido. Use “Criar perímetro”.'; return; }
+  const geracao=S.satZonasAuto._geracao=(S.satZonasAuto._geracao||0)+1, cancelado=()=>S.satZonasAuto._geracao!==geracao;
+  const prog=t=>{ if(st&&!cancelado()) st.textContent=t; };
+  S.satZonasAuto.rodando=true;
+  if(btn){ btn.disabled=true; btn.textContent='Analisando…'; }
+  if(gerar){ gerar.disabled=true; gerar.style.opacity='.55'; }
+  _satAutoInvalidarPrevia(); _satZonasAutoLimparPreview();
+  try{
+    prog('Lendo a imagem selecionada…');
+    const gr=await _satRasterDaCaptura(c); if(cancelado()) return;
+    prog('Separando as classes de vigor…'); await new Promise(res=>setTimeout(res,30)); if(cancelado()) return;
+    const idx=_satIdxEfetivo(c), g=_satZonasAutoExtrair(gr, idx), areaHa=_satZonasAutoAreaHa();
+    if(!(areaHa>0)) throw new Error('Não consegui calcular a área do perímetro.');
+    const leit=_satAutoLeitura(g), vals=new Float32Array(g.w*g.h).fill(NaN);
+    for(let i=0;i<vals.length;i++) if(g.inside[i]&&g.valid[i]&&isFinite(g.values[i])) vals[i]=g.values[i];
+    const prep=_satAutoPrepararCiclo(vals,g,leit);
+    if(!prep.ok) throw new Error('A imagem selecionada não tem pixels válidos suficientes no talhão ('+prep.motivo+'). Escolha outra data ou uma Média de Safras.');
+    const an={ token:S.tokenAtual, base:'imagem', g, leit, amostra:_satAutoAmostra(leit), indice:idx, areaHa, ciclos:[], curva:null, periodo:null, falhos:[], prep,
+      chaveImg:_satAutoChaveImg(c), nomeImg:_satZonasAutoNomeCaptura(c), media:!!c.media, nMedio:(c.media&&c.meta&&c.meta.n_medio!=null&&isFinite(+c.meta.n_medio))?+c.meta.n_medio:null };
+    S.satAuto.analise=an; S.satAuto.sel={}; S.satAuto.motivo={}; S.satAuto.modoMapa='final'; S.satAuto.previa=null;
+    _satAutoRecalcular();
+    const r=S.satAuto.comb;
+    S.satAuto.resumo=(r.k===1?'Talhão uniforme nesta imagem (1 classe)':r.k+' classes de vigor escolhidas pelos dados')+' · '+an.nomeImg+'. Clique em “Gerar prévia”.';
+    prog(S.satAuto.resumo);
+  }catch(e){
+    if(!cancelado()){ console.warn('[satAuto imagem]',e); if(st) st.textContent=String((e&&e.message)||e).slice(0,260); }
+  }finally{
+    if(!cancelado()) S.satZonasAuto.rodando=false;
+    if(btn&&!S.satZonasAuto.rodando){ btn.disabled=false; btn.textContent=S.satAuto.analise?'Analisar de novo':'Analisar imagem'; }
+    _satAutoAtualizarBotoes();
+  }
+}
 // escolhas do consultor (lembradas por talhão neste navegador)
 function _satAutoChaveLS(){ return 'cg_satauto_'+S.tokenAtual; }
 function _satAutoLerEscolhas(){ try{ const j=JSON.parse(localStorage.getItem(_satAutoChaveLS())||'null'); return (j&&typeof j==='object')?j:null; }catch(e){ return null; } }
@@ -14857,10 +15050,23 @@ function _satAutoAplicarEscolhas(an){
 }
 function _satAutoFaltaMotivo(){ const an=S.satAuto.analise; if(!an) return false; return an.ciclos.some(c=>_satAutoPadrao(c)&&!S.satAuto.sel[c.id]&&!S.satAuto.motivo[c.id]); }
 function _satAutoPodeGerar(){ const an=S.satAuto.analise, r=S.satAuto.comb; return !!(an&&an.token===S.tokenAtual&&r&&!r.vazio&&!r.bloqueio&&!_satAutoFaltaMotivo()); }
+function _satAutoMotivoTrava(){
+  const an=S.satAuto.analise, r=S.satAuto.comb;
+  if(!an||an.token!==S.tokenAtual||!r) return _satAutoBase()==='imagem'?'clique em “Analisar imagem”.':'clique em “Analisar safras”.';
+  if(r.vazio) return 'marque ao menos um ciclo.';
+  const sem=an.ciclos.filter(c=>_satAutoPadrao(c)&&!S.satAuto.sel[c.id]&&!S.satAuto.motivo[c.id]).map(c=>c.nome);
+  if(sem.length) return 'escolha o motivo da exclusão de '+sem.join(', ')+' (no cartão do ciclo).';
+  return '';
+}
 function _satAutoAtualizarBotoes(){
   if(((document.getElementById('satz-auto-modo')||{}).value)!=='auto') return;
-  const g=document.getElementById('satz-auto-gerar');
-  if(g&&!S.satZonasAuto.rodando){ g.disabled=!_satAutoPodeGerar(); g.style.opacity=g.disabled?'.55':''; g.textContent=S.satAuto.previa?'Gerar novamente':'Gerar prévia'; }
+  const g=document.getElementById('satz-auto-gerar'), st=document.getElementById('satz-auto-status');
+  if(g&&!S.satZonasAuto.rodando){
+    g.disabled=!_satAutoPodeGerar(); g.style.opacity=g.disabled?'.55':''; g.textContent=S.satAuto.previa?'Gerar novamente':'Gerar prévia';
+    const motivo=(g.disabled&&S.satAuto.analise)?_satAutoMotivoTrava():'';
+    g.title=motivo?'Para gerar a prévia: '+motivo:'';
+    if(st){ if(motivo) st.textContent='Para gerar a prévia: '+motivo; else if(/^Para gerar a prévia/.test(st.textContent)) st.textContent=S.satAuto.resumo||''; }
+  }
 }
 function _satAutoInvalidarPrevia(){
   if(!S.satAuto.previa) return;
@@ -14870,13 +15076,24 @@ function _satAutoInvalidarPrevia(){
 }
 function _satAutoRecalcular(){
   const an=S.satAuto.analise; if(!an) return;
-  S.satAuto.comb=_satAutoCombinar(an);
+  S.satAuto.comb=an.base==='imagem'?_satAutoClassesImagem(an):_satAutoCombinar(an);
   _satAutoRender(); _satAutoAtualizarBotoes();
 }
 
 // Painel do modo Automático (chamado ao escolher "Automático" e ao abrir o modal)
 function _satAutoPrepararPainel(){
-  if(S.satAuto.analise&&S.satAuto.analise.token!==S.tokenAtual){ S.satAuto.analise=null; S.satAuto.comb=null; S.satAuto.previa=null; }
+  if(S.satAuto.analise&&S.satAuto.analise.token!==S.tokenAtual){ S.satAuto.analise=null; S.satAuto.comb=null; S.satAuto.previa=null; S.satAuto.guardado={}; }
+  const base=_satAutoBase(); S.satAuto.base=base;
+  const c=S.sat.capturas[S.sat.atual], semImg=_satZonasAutoSemImagem();
+  if(base==='imagem'&&S.satAuto.analise&&S.satAuto.analise.chaveImg!==_satAutoChaveImg(c)){ _satAutoInvalidarPrevia(); S.satAuto.analise=null; S.satAuto.comb=null; }
+  ['satz-auto-anos-campo','satz-auto-indice-campo','satz-auto-regiao-campo'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=base==='imagem'?'none':''; });
+  const desc=document.getElementById('satz-auto-desc');
+  if(desc) desc.textContent=base==='imagem'
+    ?('Separa as zonas pela variabilidade espacial da imagem selecionada (de preferência uma Média de Safras). O número de classes e o tamanho das zonas saem dos dados; só zonas finas (menos de 30 m) e manchas menores que a área mínima são absorvidas. '
+      +(semImg?'Nenhuma imagem EVI ou NDMI selecionada: escolha uma no calendário ou gere uma Média de Safras.':'Imagem: '+_satZonasAutoNomeCaptura(c)+'.'))
+    :'Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.';
+  const fonte=document.getElementById('satz-auto-fonte');
+  if(fonte) fonte.textContent=base==='imagem'?('Automático · imagem selecionada: '+_satZonasAutoNomeCaptura(c)):'Automático · uma imagem por ciclo, sem usar a imagem selecionada';
   const sr=document.getElementById('satz-auto-regiao');
   if(sr){
     const sug=_satAutoRegiaoSugerida();
@@ -14885,12 +15102,17 @@ function _satAutoPrepararPainel(){
     sr.value=atual; S.satAuto._regTok=S.tokenAtual;
   }
   const b=document.getElementById('satz-auto-analisar');
-  if(b&&!S.satZonasAuto.rodando){ b.disabled=false; b.textContent=S.satAuto.analise?'Analisar de novo':'Analisar safras'; }
+  if(b&&!S.satZonasAuto.rodando){ b.disabled=base==='imagem'&&semImg; b.style.opacity=b.disabled?'.55':''; b.textContent=S.satAuto.analise?'Analisar de novo':(base==='imagem'?'Analisar imagem':'Analisar safras'); }
   const st=document.getElementById('satz-auto-status');
-  if(st&&!S.satZonasAuto.rodando) st.textContent=S.satAuto.analise?'Revise os ciclos e clique em “Gerar prévia”.':'Clique em “Analisar safras”: o sistema lê a curva do talhão e monta uma imagem por ciclo. Pode levar alguns minutos.';
+  if(st&&!S.satZonasAuto.rodando) st.textContent=S.satAuto.analise
+    ?(S.satAuto.resumo||(base==='imagem'?'Clique em “Gerar prévia”.':'Revise os ciclos e clique em “Gerar prévia”.'))
+    :(base==='imagem'
+      ?(semImg?'Escolha uma imagem EVI ou NDMI (ou uma Média de Safras) no calendário.':'Clique em “Analisar imagem”: é rápido, usa a imagem já carregada.')
+      :'Clique em “Analisar safras”: o sistema lê a curva do talhão e monta uma imagem por ciclo. Pode levar alguns minutos.');
   _satAutoRender(); _satAutoAtualizarBotoes();
 }
 async function satAutoAnalisar(){
+  if(_satAutoBase()==='imagem') return _satAutoAnalisarImagem();
   if(S.satZonasAuto.rodando) return;
   const st=document.getElementById('satz-auto-status'), btn=document.getElementById('satz-auto-analisar'), gerar=document.getElementById('satz-auto-gerar');
   const anos=Math.max(2,Math.min(6,+(document.getElementById('satz-auto-anos')||{}).value||4));
@@ -14916,16 +15138,20 @@ async function satAutoAnalisar(){
       ? 'Poucas imagens com o talhão visível no período ('+curva.obs.length+'). Aumente o período ou confira o perímetro.'
       : 'Não encontrei ciclos de cultura completos no período (pico de EVI ≥ 0,45). Aumente o período ou confira o perímetro.');
     const alvo=curva.ciclos.filter(c=>c.tipo!=='C'&&!c.emCurso&&c.janela&&c.janela.datas.length>0);
-    let feitos=0;
+    const esp=S.satAuto.espera||{}, dorme=ms=>new Promise(r=>setTimeout(r,ms));
+    // uma imagem por vez: cada uma consulta o serviço várias vezes (uma por cena)
     prog('Montando a imagem de cada ciclo… 0/'+alvo.length+' (pode levar alguns minutos)');
-    await _satAutoPool(alvo,2,async c=>{
+    await dorme(esp.antesImagens!=null?esp.antesImagens:2500);
+    for(let i=0;i<alvo.length;i++){
       if(cancelado()) return;
-      try{ c.comp=await _satAutoComposicao(c); }catch(e){ c.erro=String((e&&e.message)||e).slice(0,160); }
-      feitos++; prog('Montando a imagem de cada ciclo… '+feitos+'/'+alvo.length+' (pode levar alguns minutos)');
-    });
+      if(i) await dorme(esp.entreCiclos!=null?esp.entreCiclos:1200);
+      prog('Montando a imagem de cada ciclo… '+(i+1)+'/'+alvo.length+' · '+alvo[i].nome+' (pode levar alguns minutos)');
+      await _satAutoMontarCiclo(alvo[i],prog,cancelado);
+    }
     if(cancelado()) return;
     const base=alvo.find(c=>c.comp);
     if(!base) throw new Error(alvo.length?('Não consegui montar as imagens dos ciclos: '+(alvo[0].erro||'erro desconhecido')):'Nenhum ciclo tem imagem limpa no pico.');
+    const nErro=alvo.filter(c=>c.erro).length;
     prog('Calculando a estabilidade…');
     await new Promise(res=>setTimeout(res,30));   // deixa a mensagem aparecer antes da conta
     if(cancelado()) return;
@@ -14937,14 +15163,16 @@ async function satAutoAnalisar(){
     _satAutoAplicarEscolhas(an);
     // cobertura incluída antes pelo consultor: monta a imagem agora
     const cobs=curva.ciclos.filter(c=>c.tipo==='C'&&S.satAuto.sel[c.id]&&!c.comp&&c.janela&&c.janela.datas.length);
-    await _satAutoPool(cobs,2,async c=>{ if(cancelado()) return; try{ c.comp=await _satAutoComposicao(c); _satAutoPrepararCicloAn(an,c); }catch(e){ c.erro=String((e&&e.message)||e).slice(0,160); } if(!(c.prep&&c.prep.ok)) S.satAuto.sel[c.id]=false; });
+    for(const c of cobs){ if(cancelado()) return; if(await _satAutoMontarCiclo(c,prog,cancelado)) _satAutoPrepararCicloAn(an,c); if(!(c.prep&&c.prep.ok)) S.satAuto.sel[c.id]=false; }
     if(cancelado()) return;
     S.satAuto.analise=an; S.satAuto.modoMapa='final'; S.satAuto.previa=null;
     _satAutoSalvarEscolhas();
     _satAutoRecalcular();
     const nS=curva.ciclos.filter(c=>c.tipo==='S'&&!c.emCurso).length, nF=curva.ciclos.filter(c=>c.tipo==='F'&&!c.emCurso).length, nC=curva.ciclos.filter(c=>c.tipo==='C').length;
     const reg=SATAUTO_REGIOES[regiao]||SATAUTO_REGIOES.co;
-    prog(nS+' '+(reg.safra?'safra':'ciclo')+(nS===1?'':'s')+(reg.safra?' · '+nF+' '+reg.rot2.toLowerCase()+(nF===1?'':'s'):'')+' · '+nC+' cobertura'+(nC===1?'':'s')+' no período'+(an.falhos.length?' ('+an.falhos.length+(an.falhos.length===1?' mês sem leitura':' meses sem leitura')+')':'')+'. Revise os ciclos e clique em “Gerar prévia”.');
+    S.satAuto.resumo=nS+' '+(reg.safra?'safra':'ciclo')+(nS===1?'':'s')+(reg.safra?' · '+nF+' '+reg.rot2.toLowerCase()+(nF===1?'':'s'):'')+' · '+nC+' cobertura'+(nC===1?'':'s')+' no período'+(an.falhos.length?' ('+an.falhos.length+(an.falhos.length===1?' mês sem leitura':' meses sem leitura')+')':'')
+      +(nErro?'. '+nErro+(nErro===1?' ciclo ficou sem imagem (use “Tentar de novo” no cartão)':' ciclos ficaram sem imagem (use “Tentar de novo” nos cartões)'):'')+'. Revise os ciclos e clique em “Gerar prévia”.';
+    prog(S.satAuto.resumo);
   }catch(e){
     if(!cancelado()){ console.warn('[satAuto]',e); if(st) st.textContent=String((e&&e.message)||e).slice(0,260); }
   }finally{
@@ -14960,13 +15188,27 @@ async function satAutoAlternar(id){
   if(ligar&&!(c.prep&&c.prep.ok)){
     if(c.tipo!=='C'||c.erro||!c.janela||!c.janela.datas.length){ toast('Este ciclo não tem imagem utilizável.','wrn'); return; }
     const st=document.getElementById('satz-auto-status'); S.satZonasAuto.rodando=true; if(st) st.textContent='Montando a imagem de '+c.nome+'…';
-    try{ c.comp=await _satAutoComposicao(c); _satAutoPrepararCicloAn(an,c); }
-    catch(e){ c.erro=String((e&&e.message)||e).slice(0,160); }
-    finally{ S.satZonasAuto.rodando=false; if(st) st.textContent=''; }
+    try{ if(await _satAutoMontarCiclo(c,t=>{ if(st) st.textContent=t; },()=>false)) _satAutoPrepararCicloAn(an,c); }
+    finally{ S.satZonasAuto.rodando=false; if(st) st.textContent=S.satAuto.resumo||''; }
     if(S.satAuto.analise!==an) return;
     if(!(c.prep&&c.prep.ok)){ toast('Não consegui montar a imagem deste ciclo.','wrn'); _satAutoRender(); _satAutoAtualizarBotoes(); return; }
   }
   S.satAuto.sel[id]=ligar; _satAutoSalvarEscolhas(); _satAutoInvalidarPrevia(); _satAutoRecalcular();
+}
+async function satAutoTentarCiclo(id){
+  const an=S.satAuto.analise; if(!an||S.satZonasAuto.rodando) return;
+  const c=an.ciclos.find(x=>x.id===id); if(!c) return;
+  const st=document.getElementById('satz-auto-status');
+  const geracao=S.satZonasAuto._geracao=(S.satZonasAuto._geracao||0)+1, cancelado=()=>S.satZonasAuto._geracao!==geracao;
+  S.satZonasAuto.rodando=true; c.erro=null; c._montando=true; _satAutoRender();
+  if(st) st.textContent='Montando a imagem de '+c.nome+'…';
+  let ok=false;
+  try{ ok=await _satAutoMontarCiclo(c,t=>{ if(st&&!cancelado()) st.textContent=t; },cancelado); if(ok) _satAutoPrepararCicloAn(an,c); }
+  finally{ c._montando=false; if(!cancelado()) S.satZonasAuto.rodando=false; }
+  if(cancelado()||S.satAuto.analise!==an) return;
+  if(ok&&_satAutoPadrao(c)&&!S.satAuto.motivo[c.id]) S.satAuto.sel[c.id]=true;
+  _satAutoSalvarEscolhas(); _satAutoInvalidarPrevia(); _satAutoRecalcular();
+  if(st) st.textContent=ok?('Imagem de '+c.nome+' montada e incluída no estudo.'):('Não consegui montar a imagem de '+c.nome+': '+c.erro);
 }
 function satAutoMotivo(id,v){ S.satAuto.motivo[id]=String(v||'').slice(0,40); _satAutoSalvarEscolhas(); _satAutoRender(); _satAutoAtualizarBotoes(); }
 function satAutoModoMapa(m){ S.satAuto.modoMapa=m; _satAutoRender(); }
@@ -15039,8 +15281,11 @@ function _satAutoCartao(c, mw, mh){
   const corConc=v=>v>=0.5?'#3f7d1f':(v>=0.3?'#9a5f00':'#b04434');
   const dp=new Date(c.pico), picoTxt=String(dp.getUTCDate()).padStart(2,'0')+'/'+SATAUTO_MESES[dp.getUTCMonth()];
   const alertas=[];
-  if(c.erro) alertas.push('Falha ao montar a imagem: '+c.erro);
+  if(c._montando) alertas.push('Montando a imagem…');
+  else if(c.erro) alertas.push('Não foi possível montar a imagem: '+c.erro);
   else if(!ok&&c.tipo!=='C') alertas.push(nI?'A imagem do ciclo não tem pixels válidos suficientes.':'Sem imagem limpa no pico.');
+  if(ok&&c.tolerante) alertas.push('Poucas cenas limpas: usei um filtro de nuvem mais tolerante neste ciclo.');
+  if(ok&&on&&isFinite(c.conc)&&c.conc<0.2) alertas.push('Destoa dos outros ciclos: confira nuvem, falha, replantio ou cultura diferente.');
   else if(ok&&poucas) alertas.push(on?'Usando com baixa confiança: só '+nI+' imagem no pico.':'Desmarcado automaticamente: só '+nI+' imagem limpa no pico. Clique para usar mesmo assim.');
   if(c.alerta) alertas.push(c.alerta);
   if(c.tipo==='C'&&!on&&!c.erro) alertas.push('Fora por padrão: cobertura costuma ter manejo irregular. Clique para incluir.');
@@ -15054,6 +15299,7 @@ function _satAutoCartao(c, mw, mh){
   h+='<span style="font-size:10.5px;color:var(--muted);">Pico '+picoTxt+' · '+nI+(nI===1?' imagem':' imagens')+(isFinite(c.conc)?' · concord. <b style="color:'+corConc(c.conc)+'">'+c.conc.toFixed(2).replace('.',',')+'</b>':'')+'</span>';
   h+='</button>';
   alertas.forEach(a=>{ h+='<span style="font-size:10.5px;color:#7a4a00;line-height:1.35;">'+_smEsc(a)+'</span>'; });
+  if(c.erro&&!c._montando&&c.tipo!=='C'&&c.janela&&c.janela.datas.length) h+='<button type="button" onclick="satAutoTentarCiclo(\''+c.id+'\')" style="padding:6px 10px;border:1.5px solid var(--leaf);border-radius:8px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:11px;cursor:pointer;">Tentar de novo</button>';
   if(precisaMotivo){
     const ops=[['','Motivo da exclusão…'],['granizo','Granizo'],['replantio','Replantio'],['falha','Falha de plantio'],['cultura','Cultura diferente em parte do talhão'],['manejo','Mudança de manejo'],['outro','Outro']];
     h+='<select aria-label="Motivo da exclusão de '+_smEsc(c.nome)+'" onchange="satAutoMotivo(\''+c.id+'\',this.value)" style="padding:5px 7px;font-size:11px;background:#fff;border-color:'+(mot?'var(--border)':'#c47d00')+';">'+ops.map(o=>'<option value="'+o[0]+'"'+(o[0]===mot?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
@@ -15068,6 +15314,7 @@ function _satAutoRender(){
   if(cx&&((document.getElementById('satz-auto-modo')||{}).value)==='auto') cx.style.width=(an&&an.token===S.tokenAtual&&r)?'min(880px,94vw)':'min(640px,94vw)';
   if(!an||an.token!==S.tokenAtual||!r){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='flex';
+  if(an.base==='imagem') return _satAutoRenderImagem(box,an,r);
   const reg=SATAUTO_REGIOES[an.regiao]||SATAUTO_REGIOES.co;
   const num=v=>isFinite(v)?v.toFixed(2).replace('.',','):'–';
   const pct=v=>isFinite(v)?((v>=0.5?'+':(v<=-0.5?'−':''))+Math.abs(Math.round(v))+'%'):'–';
@@ -15102,9 +15349,9 @@ function _satAutoRender(){
       +'<div style="position:relative;height:8px;border-radius:4px;background:#e4e6df;"><div style="position:absolute;left:0;top:0;bottom:0;width:'+gp+'%;border-radius:4px;background:'+gcor+';"></div><div style="position:absolute;top:-6px;left:'+gp+'%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid '+gcor+';box-sizing:border-box;"></div></div>'
       +'<div style="display:grid;grid-template-columns:30fr 20fr 50fr;font-size:10px;color:var(--muted);margin-top:7px;text-align:center;"><span style="border-right:1px solid var(--border);">Fraco</span><span style="border-right:1px solid var(--border);">Moderado</span><span>Forte</span></div></div>';
   }
-  if(r.bloqueio) h+='<div style="font-size:11px;line-height:1.45;background:#f8e3df;color:#8a2f22;border-radius:8px;padding:8px 10px;">'+_smEsc(r.bloqueio)+'</div>';
+  if(r.bloqueio||r.alerta) h+='<div style="font-size:11px;line-height:1.45;background:#f8e3df;color:#8a2f22;border-radius:8px;padding:8px 10px;">'+_smEsc(r.bloqueio||r.alerta)+'</div>';
   else if(r.aviso) h+='<div style="font-size:11px;line-height:1.45;background:#fdf3e1;color:#7a4a00;border-radius:8px;padding:8px 10px;">'+_smEsc(r.aviso)+'</div>';
-  else h+='<div style="font-size:11px;color:#3f7d1f;font-weight:700;">Padrão forte: as manchas se repetem entre os ciclos.</div>';
+  else if(!r.vazio) h+='<div style="font-size:11px;color:#3f7d1f;font-weight:700;">Padrão forte: as manchas se repetem entre os ciclos.</div>';
   if(_satAutoFaltaMotivo()) h+='<div style="font-size:11px;line-height:1.45;background:#fdf3e1;color:#7a4a00;border-radius:8px;padding:8px 10px;">Escolha o motivo de cada ciclo que você tirou para gerar as zonas.</div>';
   if(!r.vazio){
     h+='<div><div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;font-size:10px;color:var(--muted);padding-bottom:5px;border-bottom:1px solid var(--border);"><span>Classe</span><span style="text-align:right;">Área (ha)</span><span style="text-align:right;">Vigor</span></div>';
@@ -15150,6 +15397,43 @@ function _satAutoRender(){
   an.ciclos.forEach(c=>{ if(c.emCurso||!(c.prep&&c.prep.ok)) return; if(!c.prep.Pd) c.prep.Pd=_satAutoPreencherValores(c.prep.P,an.g); _satAutoPintar(document.getElementById('satz-auto-mini-'+c.id), an.g, 'valores', c.prep.Pd, null); });
 }
 
+function _satAutoRenderImagem(box,an,r){
+  const num=v=>isFinite(v)?v.toFixed(2).replace('.',','):'–';
+  const pct=v=>isFinite(v)?((v>=0.5?'+':(v<=-0.5?'−':''))+Math.abs(Math.round(v))+'%'):'–';
+  const modos=[['final','Imagem (% da mediana)',true],['estab','Classes de vigor',true]];
+  if(S.satAuto.previa) modos.push(['zonas','Zonas (prévia)',true]);
+  let modo=S.satAuto.modoMapa; if(!modos.some(m=>m[0]===modo)) modo=S.satAuto.modoMapa='final';
+  const ehClasse=(modo==='estab'||modo==='zonas');
+  const [mw,mh]=_satAutoTamanho(an.g,640,440);
+  const legenda=ehClasse
+    ? r.classes.map(c=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+c.cor+';"></span>'+_smEsc(c.nome)+'</span>').join('')
+    : '<span style="display:flex;align-items:center;gap:6px;">Baixo −20%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>Alto +20%</span>';
+  const legMapa={ final:'Imagem selecionada · % da mediana', estab:r.k+(r.k===1?' classe':' classes')+' de vigor', zonas:'Prévia · '+(S.satAuto.previa?S.satAuto.previa.features.length:0)+' zonas' }[modo];
+  let h='<div style="display:flex;flex-wrap:wrap;gap:14px;">';
+  h+='<div style="flex:3 1 460px;min-width:0;background:#2f322c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">';
+  h+='<div style="display:flex;gap:3px;flex-wrap:wrap;background:rgba(20,22,17,.6);border-radius:9px;padding:3px;align-self:flex-start;">';
+  modos.forEach(m=>{ const at=m[0]===modo; h+='<button type="button" aria-pressed="'+at+'" onclick="satAutoModoMapa(\''+m[0]+'\')" style="height:28px;padding:0 10px;border:0;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;background:'+(at?'#fbfcfa':'transparent')+';color:'+(at?'#2f322c':'#e9ebe4')+';">'+_smEsc(m[1])+'</button>'; });
+  h+='</div>';
+  h+='<canvas id="satz-auto-mapa" width="'+mw+'" height="'+mh+'" role="img" aria-label="'+_smEsc(legMapa)+'" style="width:100%;max-width:'+mw+'px;height:auto;align-self:center;"></canvas>';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#e9ebe4;font-size:10.5px;"><span style="display:flex;gap:9px;flex-wrap:wrap;">'+legenda+'</span><b>'+_smEsc(legMapa)+'</b></div>';
+  h+='</div>';
+  h+='<div style="flex:2 1 300px;min-width:0;border:1px solid var(--border);border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:11px;">';
+  h+='<div style="font-size:14px;font-weight:700;">Variabilidade espacial</div>';
+  h+='<div style="display:flex;align-items:baseline;gap:8px;"><span style="font-size:26px;font-weight:700;color:var(--accent);">'+r.k+'</span><span style="font-size:12px;color:var(--ink);">'+(r.k===1?'classe (talhão uniforme)':'classes, escolhidas pelos dados')+'</span></div>';
+  if(r.testes&&r.testes.length){
+    h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;">FPI + NCE (menor = melhor divisão): '+r.testes.map(t=>{ const tx=t.k+' cl. '+num(t.s)+(t.gapOk?'':' (classes próximas demais)'); return t.k===r.k?'<b style="color:var(--ink);">'+_smEsc(tx)+'</b>':_smEsc(tx); }).join(' · ')+'</div>';
+  }
+  if(r.alerta) h+='<div style="font-size:11px;line-height:1.45;background:#f8e3df;color:#8a2f22;border-radius:8px;padding:8px 10px;">'+_smEsc(r.alerta)+'</div>';
+  if(r.aviso) h+='<div style="font-size:11px;line-height:1.45;background:#fdf3e1;color:#7a4a00;border-radius:8px;padding:8px 10px;">'+_smEsc(r.aviso)+'</div>';
+  h+='<div><div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;font-size:10px;color:var(--muted);padding-bottom:5px;border-bottom:1px solid var(--border);"><span>Classe</span><span style="text-align:right;">Área (ha)</span><span style="text-align:right;">Vigor</span></div>';
+  r.classes.forEach(c=>{ h+='<div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid #eef0ea;"><span style="display:flex;align-items:center;gap:7px;font-weight:700;"><span style="width:11px;height:11px;border-radius:3px;background:'+c.cor+';flex:none;"></span>'+_smEsc(c.nome)+'</span><span style="text-align:right;">'+c.ha.toFixed(1).replace('.',',')+'</span><span style="text-align:right;font-weight:700;">'+pct(c.vigor)+'</span></div>'; });
+  h+='</div>';
+  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = média da classe em relação à mediana do talhão. Variação da imagem (CV): '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'%. Imagem: '+an.nomeImg+(an.nMedio!=null?' · N médio '+an.nMedio.toFixed(1).replace('.',','):'')+'.')+'</div>';
+  h+='</div></div>';
+  box.innerHTML=h;
+  if(!r.Md) r.Md=_satAutoPreencherValores(r.M,an.g);
+  _satAutoPintar(document.getElementById('satz-auto-mapa'), an.g, modo==='zonas'?'zonas':(ehClasse?'classes':'valores'), ehClasse?r.cls:r.Md, modo==='zonas'?S.satAuto.previa:null);
+}
 // 5) prévia das zonas a partir das manchas
 async function _satAutoGerarPrevia(){
   if(S.satZonasAuto.rodando) return;
@@ -15175,24 +15459,30 @@ async function _satAutoGerarPrevia(){
       worker.onmessage=e=>{ const m=e.data||{}; if(m.type==='progress'){ if(st) st.textContent=m.stage+' '+m.p+'%'; } else if(m.type==='error') reject(new Error(m.message||'Falha no motor de zonas.')); else resolve(m); };
       worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));
       worker.postMessage({ modo:'manchas', w:g.w, h:g.h, inside:inside.buffer, weights:weights.buffer, classes:classes.buffer, values:values.buffer, xmin:g.xmin, ymax:g.ymax, px:g.px, py:g.py,
-        minCells:areaMin*insideW/areaHa, abertura:Math.max(0,Math.floor(15/cellM)), nClasses:(r.modo==='estab'?4:3), boundarySmooth:2, labelSmooth:2 },[inside.buffer,weights.buffer,classes.buffer,values.buffer]);
+        minCells:areaMin*insideW/areaHa, abertura:Math.max(0,Math.floor(15/cellM)), nClasses:(r.modo==='vigor'?r.k:(r.modo==='estab'?4:3)), boundarySmooth:2, labelSmooth:2 },[inside.buffer,weights.buffer,classes.buffer,values.buffer]);
     });
     if(cancelado()) throw erroCancelado();
     _satZonasAutoEncerrarWorker();
     const feats=_satZonasAutoClip(result.features, 2*areaMin); if(!feats.length) throw new Error('O processamento não produziu polígonos válidos.');
-    const gj={type:'FeatureCollection',features:feats}, idxRot=_satRotuloIdx(an.indice), K=r.modo==='estab'?4:3;
-    const rot=r.modo==='estab'?SATZ_ESTAB_ROTULOS:SATZ_NIVEL_ROTULOS;
-    const estudo={ versao:1, metodo:r.modo==='estab'?'estabilidade':'nivel', indice:idxRot, periodo:an.periodo[0]+' a '+an.periodo[1], regiao:(SATAUTO_REGIOES[an.regiao]||{}).nome||an.regiao, area_min_ha:areaMin,
-      concordancia_media:isFinite(r.concMedia)?+r.concMedia.toFixed(2):null, concordancia_safra_2ciclo:isFinite(r.concSF)?+r.concSF.toFixed(2):null,
+    const gj={type:'FeatureCollection',features:feats}, idxRot=_satRotuloIdx(an.indice);
+    // classes de cada base: estabilidade (4), nível (3) ou vigor da imagem (k pelos dados)
+    const vig=r.modo==='vigor', K=vig?r.k:(r.modo==='estab'?4:3);
+    const numeros=vig?SATZ_VIGOR_NUMEROS[r.k]:Array.from({length:K},(_,i)=>i+1);
+    const rotDe=num=>vig?_satzRotuloVigor(r.k,num):((r.modo==='estab'?SATZ_ESTAB_ROTULOS:SATZ_NIVEL_ROTULOS)[num-1]||'');
+    const prefixo=vig?'Vigor ':(r.modo==='estab'?'Estabilidade ':'Nível ');
+    const estudo=vig?{ versao:1, metodo:'variabilidade espacial', indice:idxRot, imagem:an.nomeImg, n_medio:an.nMedio, classes:r.k,
+        fpi:isFinite(r.fpi)?+r.fpi.toFixed(3):null, nce:isFinite(r.nce)?+r.nce.toFixed(3):null, cv:isFinite(r.cvCiclos)?+r.cvCiclos.toFixed(1):null, area_min_ha:areaMin, alerta:r.alerta||r.aviso||null }
+      :{ versao:1, metodo:r.modo==='estab'?'estabilidade':'nivel', indice:idxRot, periodo:an.periodo[0]+' a '+an.periodo[1], regiao:(SATAUTO_REGIOES[an.regiao]||{}).nome||an.regiao, area_min_ha:areaMin,
+      concordancia_media:isFinite(r.concMedia)?+r.concMedia.toFixed(2):null, concordancia_safra_2ciclo:isFinite(r.concSF)?+r.concSF.toFixed(2):null, alerta:r.alerta||r.aviso||null,
       ciclos:an.ciclos.filter(c=>!c.emCurso).map(c=>({ nome:c.nome, tipo:c.tipo, pico:_satAutoISO(c.pico), imagens:_satAutoNImagens(c), concordancia:isFinite(c.conc)?+c.conc.toFixed(2):null, usado:!!S.satAuto.sel[c.id],
         motivo:S.satAuto.sel[c.id]?null:(S.satAuto.motivo[c.id]||(c.tipo==='C'?'cobertura':(_satAutoPoucas(c)?'poucas imagens':(c.prep&&c.prep.ok?null:'sem imagem')))) })) };
-    S.satZonasAuto.resultado={ geojson:gj, metrics:{classes:K}, fonte:'Automático', idx:idxRot, classeK:K, classeIdx:(r.modo==='estab'?'Estabilidade ':'Nível ')+idxRot, estudo };
-    S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · '+(rot[f.properties.classe-1]||''))}).addTo(S.map);
+    S.satZonasAuto.resultado={ geojson:gj, metrics:{classes:K}, fonte:vig?('Automático · '+an.nomeImg):'Automático', idx:idxRot, classeK:K, classeIdx:prefixo+idxRot, estudo };
+    S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · '+rotDe(f.properties.classe))}).addTo(S.map);
     try{ S.satZonasAuto.preview.bringToFront(); }catch(e){}
     S.satAuto.previa=gj; S.satAuto.modoMapa='zonas';
-    const areas=feats.map(f=>f.properties.area_ha), cont=rot.map((nm,k)=>feats.filter(f=>f.properties.classe===k+1).length);
+    const areas=feats.map(f=>f.properties.area_ha);
     const met=document.getElementById('satz-auto-metricas');
-    if(met){ met.innerHTML='<b>'+feats.length+' zonas</b> a partir das manchas · área mínima '+String(areaMin).replace('.',',')+' ha<br>'+rot.map((nm,k)=>_smEsc(nm)+': '+cont[k]).join(' · ')+'<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+(areas.reduce((s,x)=>s+x,0)/areas.length).toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha'; met.style.display='block'; }
+    if(met){ met.innerHTML='<b>'+feats.length+' zonas</b> a partir das manchas · área mínima '+String(areaMin).replace('.',',')+' ha<br>'+numeros.map(num=>_smEsc(rotDe(num))+': '+feats.filter(f=>f.properties.classe===num).length).join(' · ')+'<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+(areas.reduce((s,x)=>s+x,0)/areas.length).toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha'; met.style.display='block'; }
     _satAutoRender();
     if(st) st.textContent='Prévia pronta. Confira as zonas no mapa acima e no mapa do talhão antes de aceitar.';
     const ac=document.getElementById('satz-auto-aceitar'); if(ac) ac.style.display='';
@@ -15240,12 +15530,13 @@ async function _satAutoGerarPrevia(){
           <input id="satz-auto-fid" type="range" min="30" max="100" step="5" value="70" oninput="document.getElementById('satz-auto-fid-val').textContent=this.value+'%'">
         </div>
         <div id="satz-auto-auto" style="display:none;flex-direction:column;gap:14px;">
-          <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.</div>
+          <div><label for="satz-auto-base" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">BASE DA ANÁLISE</label><select id="satz-auto-base" onchange="satAutoBaseMudou()"><option value="safras">Safras separadas (estabilidade)</option><option value="imagem">Imagem selecionada (variabilidade espacial)</option></select></div>
+          <div id="satz-auto-desc" style="font-size:11.5px;color:var(--muted);line-height:1.5;">Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.</div>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;">
-            <div style="min-width:0;"><label for="satz-auto-anos" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">PERÍODO</label><select id="satz-auto-anos" onchange="satAutoOpcaoMudou('anos')"><option value="3">Últimos 3 anos</option><option value="4" selected>Últimos 4 anos</option><option value="5">Últimos 5 anos</option></select></div>
-            <div style="min-width:0;"><label for="satz-auto-indice" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÍNDICE</label><select id="satz-auto-indice" onchange="satAutoOpcaoMudou('indice')"><option value="evi">EVI</option><option value="ndmi">NDMI</option></select></div>
-            <div style="min-width:0;"><label for="satz-auto-areamin" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÁREA MÍNIMA DA MANCHA (HA)</label><input id="satz-auto-areamin" type="number" min="0.5" max="50" step="0.5" value="2" style="width:100%;box-sizing:border-box;background:var(--panel);border:1.5px solid var(--border);color:var(--ink);border-radius:8px;padding:8px 11px;font-size:11px;outline:none;"></div>
-            <div style="min-width:0;"><label for="satz-auto-regiao" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">CALENDÁRIO DA REGIÃO</label><select id="satz-auto-regiao" onchange="satAutoOpcaoMudou('regiao')"></select></div>
+            <div id="satz-auto-anos-campo" style="min-width:0;"><label for="satz-auto-anos" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">PERÍODO</label><select id="satz-auto-anos" onchange="satAutoOpcaoMudou('anos')"><option value="3">Últimos 3 anos</option><option value="4" selected>Últimos 4 anos</option><option value="5">Últimos 5 anos</option></select></div>
+            <div id="satz-auto-indice-campo" style="min-width:0;"><label for="satz-auto-indice" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÍNDICE</label><select id="satz-auto-indice" onchange="satAutoOpcaoMudou('indice')"><option value="evi">EVI</option><option value="ndmi">NDMI</option></select></div>
+            <div style="min-width:0;"><label for="satz-auto-areamin" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÁREA MÍNIMA DA MANCHA (HA)</label><input id="satz-auto-areamin" type="number" min="0.5" max="50" step="0.5" value="2" oninput="this.dataset.mexido='1'" style="width:100%;box-sizing:border-box;background:var(--panel);border:1.5px solid var(--border);color:var(--ink);border-radius:8px;padding:8px 11px;font-size:11px;outline:none;"></div>
+            <div id="satz-auto-regiao-campo" style="min-width:0;"><label for="satz-auto-regiao" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">CALENDÁRIO DA REGIÃO</label><select id="satz-auto-regiao" onchange="satAutoOpcaoMudou('regiao')"></select></div>
           </div>
           <div style="display:flex;justify-content:flex-end;">
             <button type="button" id="satz-auto-analisar" class="mbtn go" onclick="satAutoAnalisar()" style="padding:10px 16px;">Analisar safras</button>
