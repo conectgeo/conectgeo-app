@@ -394,9 +394,10 @@ body.mode-sat #painel-coleta,body.mode-sat #painel-rec,body.mode-sat #view-banne
 .satz-ferr{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1.5px solid var(--sand2);border-radius:8px;background:#fff;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;min-width:0;}
 .satz-ferr:hover{border-color:var(--leaf);color:var(--accent2);}
 .satz-ferr.ativo{border-color:var(--leaf);background:var(--accent3);color:var(--accent2);}
+body.satz-sem-rotulos .satz-rot-edit{display:none !important;}
 .satz-link-perigo{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--danger);font-size:11px;font-weight:700;cursor:pointer;padding:6px 4px;}
 .satz-link-perigo:hover{text-decoration:underline;}
-.satz-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--sand2);border-radius:8px;background:#fff;font-size:11.5px;}
+.satz-item{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--sand2);border-radius:8px;background:#fff;font-size:11.5px;}
 .satz-item.editando{border-color:var(--leaf);box-shadow:0 0 0 2px rgba(108,179,45,.18);}
 .satz-item.selecionada{border-color:#222;box-shadow:0 0 0 2px rgba(0,0,0,.15);background:#f7f7f5;}
 /* Vértices de edição do Leaflet.draw: por padrão são quadrados brancos com
@@ -407,7 +408,7 @@ body.mode-sat #painel-coleta,body.mode-sat #painel-rec,body.mode-sat #view-banne
   border-radius:50% !important; background:rgba(160,160,160,.55) !important;
   border:1.5px solid #8a8d85 !important; box-shadow:none !important;
 }
-.satz-item input[type=text]{flex:1;border:none;outline:none;font-size:11.5px;font-weight:700;color:var(--ink);background:transparent;min-width:0;}
+.satz-item input[type=text]{flex:1 1 34px;border:none;outline:none;font-size:11.5px;font-weight:700;color:var(--ink);background:transparent;min-width:34px;}
 .satz-item .satz-area{color:var(--muted);font-size:10.5px;white-space:nowrap;}
 .satz-item .satz-cor{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
 .satz-item .satz-icone{cursor:pointer;color:var(--muted);font-size:13px;flex-shrink:0;padding:2px 4px;border-radius:5px;}
@@ -954,6 +955,7 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
         <button type="button" onclick="satZonasComecarAnel()" class="satz-ferr" title="Desenhe um polígono DENTRO de uma zona para criar um buraco (ex: benfeitoria, mata nativa, açude)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1" stroke-dasharray="2 1.6"/></svg>Retirar área</button>
         <button type="button" id="btn-satz-mesclar" onclick="satZonasMesclarSelecionadas()" class="satz-ferr" style="display:none;">Mesclar (0)</button>
         <button type="button" onclick="satZonasReverter()" class="satz-ferr" title="Desfaz a última ação (clique de novo pra desfazer a anterior)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 010 7H7"/></svg>Desfazer</button>
+        <button type="button" id="btn-satz-rotulos" onclick="satzRotulosAlternar()" class="satz-ferr" title="Mostra ou esconde o número e a área de cada zona no mapa"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5V3.5a1 1 0 011-1h5l5 5-6 6z"/><circle cx="5.6" cy="5.6" r="1.1" fill="currentColor"/></svg><span>Ocultar rótulos</span></button>
       </div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:4px;display:none;" id="satz-dica-editar">Toque no ✎ de uma zona na lista pra arrastar os vértices dela direto no mapa. Segure Ctrl e clique em zonas no mapa pra selecionar várias e mesclar.</div>
       <div id="satz-lista" style="margin-top:10px;display:flex;flex-direction:column;gap:5px;max-height:320px;overflow-y:auto;padding-right:2px;"></div>
@@ -9335,10 +9337,16 @@ function _satZonasCarregarDeGeoData(){
   const usandoPerimetro=!(S.geoData&&S.geoData.features&&S.geoData.features.length);
   const fields=Object.keys((fonte.features[0]&&fonte.features[0].properties)||{});
   const campoZona=usandoPerimetro?null:_pickZoneField(fields, _amostraProps(fonte.features,8));
+  const limpeza={ corr:0, rem:0 };
   fonte.features.forEach(f=>{
     const g=f.geometry; if(!g) return;
     const nomeBase = campoZona ? String((f.properties||{})[campoZona]??'').trim() : '';
-    const pecas = g.type==='Polygon' ? [g] : (g.type==='MultiPolygon' ? g.coordinates.map(c=>({ type:'Polygon', coordinates:c })) : []);
+    const pecasBrutas = g.type==='Polygon' ? [g] : (g.type==='MultiPolygon' ? g.coordinates.map(c=>({ type:'Polygon', coordinates:c })) : []);
+    // limpeza: pontas/fendas/buracos finos e pedaços finos como uma linha
+    const pecas=[]; let corr=false;
+    pecasBrutas.forEach(pg=>{ try{ const lg=_satzLimparGeom(pg); if(lg.mudou) corr=true; if(lg.geom) pecas.push(lg.geom); }catch(eL){ pecas.push(pg); } });
+    if(!pecas.length){ limpeza.rem++; return; }
+    if(corr) limpeza.corr++;
     pecas.forEach((geom,i)=>{
       let layer; try{ layer=L.geoJSON(geom).getLayers()[0]; }catch(e){ return; }
       if(!layer) return;
@@ -9367,6 +9375,7 @@ function _satZonasCarregarDeGeoData(){
   });
   // classes de vigor gravadas junto com estas zonas oficiais (se já lidas)
   if(!usandoPerimetro) _satzAplicarClassesSalvas(S.satZonas.itens);
+  _satzAvisoLimpeza(limpeza.corr, limpeza.rem);
 }
 
 function satZonasIniciar(){
@@ -9472,6 +9481,7 @@ function _satZonasAplicarSnapshot(snap){
   S.satZonas.seq=0;
   if(snap){
     snap.forEach(s=>{
+      try{ const lg=_satzLimparGeom(s.geometry); if(!lg.geom) return; s=Object.assign({},s,{ geometry:lg.geom }); }catch(eL){}
       let layer; try{ layer=L.geoJSON(s.geometry).getLayers()[0]; }catch(e){ return; }
       if(!layer) return;
       S.satZonas.grupo.addLayer(layer);
@@ -9629,6 +9639,8 @@ function _satZonasAplicarAnel(anelLayer){
   S.satZonas._modoAnel = false;
   try{
     const anelGeo = anelLayer.toGeoJSON();
+    try{ const ra=anelGeo.geometry.coordinates[0], lt=ra[0][1], kx=111320*Math.cos(lt*Math.PI/180), m=_satzMed(ra,kx,110540);
+      if(m.P>0&&2*m.A/m.P<1.5){ toast('Essa área ficou fina demais (parece uma linha) e não foi retirada. Para dividir uma zona, use “Cortar com linha”.','wrn',7000); return; } }catch(eF){}
     // acha a zona que CONTÉM o anel (usa o centroide do anel pra decidir)
     const centro = turf.centroid(anelGeo);
     const alvo = S.satZonas.itens.find(it=>{
@@ -9650,6 +9662,7 @@ function _satZonasAplicarAnel(anelLayer){
     }
 
     // substitui a geometria da zona pela versão com buraco
+    try{ const lg=_satzLimparGeom(resultado.geometry); if(lg.geom) resultado.geometry=lg.geom; }catch(eL){}
     const novaLayer = L.geoJSON(resultado.geometry).getLayers()[0];
     novaLayer.setStyle && novaLayer.setStyle({ color:alvo.cor, weight:2, fillColor:alvo.cor, fillOpacity:0.28 });
     S.satZonas.grupo.removeLayer(alvo.layer);
@@ -9743,9 +9756,15 @@ function _satZonasAoCriar(e){
           // Substitui a geometria da zona de baixo pela versão recortada.
           // Se virou MultiPolygon (novo cortou em várias peças), separa em
           // zonas distintas com numeração sequencial nova.
-          const pecas = restante.geometry.type==='MultiPolygon'
+          const pecas = (restante.geometry.type==='MultiPolygon'
             ? restante.geometry.coordinates.map(c=>({ type:'Polygon', coordinates:c }))
-            : [restante.geometry];
+            : [restante.geometry]).map(pg=>{ try{ return _satzLimparGeom(pg).geom; }catch(eL){ return pg; } }).filter(Boolean);
+          if(!pecas.length){
+            S.satZonas.grupo.removeLayer(it.layer);
+            if(it.labelMarker && S.satZonas.labelGrupo) S.satZonas.labelGrupo.removeLayer(it.labelMarker);
+            S.satZonas.itens = S.satZonas.itens.filter(x=>x.id!==it.id);
+            return;
+          }
           // Primeira peça: substitui a layer da zona existente (mantém nome/cor).
           const primeiraLayer = L.geoJSON(pecas[0]).getLayers()[0];
           primeiraLayer.setStyle && primeiraLayer.setStyle({ color:it.cor, weight:2, fillColor:it.cor, fillOpacity:0.28 });
@@ -9882,6 +9901,7 @@ function satZonasMesclarSelecionadas(){
     try{
       uniao = _satzRemoverVerticesRedundantes(uniao);
     }catch(errVert){ console.warn('[satZonas] remoção de vértices redundantes falhou:', errVert); }
+    try{ const lg=_satzLimparGeom(uniao.geometry); if(lg.geom) uniao={ type:'Feature', properties:uniao.properties||{}, geometry:lg.geom }; }catch(eL){}
 
     // remove as zonas originais
     alvos.forEach(it=>{
@@ -9923,6 +9943,79 @@ function _satzGeometryDeLayer(layer){
 // Remove buracos internos (rings >=1) do Polygon/MultiPolygon e, para MultiPolygon,
 // mantém APENAS a peça principal se as demais tiverem <1% da maior. Aceita e retorna
 // Feature (com .geometry) — para compatibilidade com o resultado do turf.buffer/union.
+// ── Rótulos no modo de edição ─────────────────────────────────────────────────
+// Uma opção só para as zonas oficiais e as em edição (S.sat.mostrarLabels):
+// o botão da barra do editor e o "Mostrar rótulos das zonas" do painel.
+function _satzRotulosAplicar(){
+  const on=S.sat.mostrarLabels!==false;
+  document.body.classList.toggle('satz-sem-rotulos', !on);
+  const b=document.getElementById('btn-satz-rotulos');
+  if(b){ b.classList.toggle('ativo', !on); const t=b.querySelector('span'); if(t) t.textContent=on?'Ocultar rótulos':'Mostrar rótulos'; }
+  const tg=document.getElementById('sat-labels-toggle'); if(tg) tg.classList.toggle('on', on);
+}
+function satzRotulosAlternar(){
+  S.sat.mostrarLabels=!(S.sat.mostrarLabels!==false);
+  _satzRotulosAplicar();
+  try{ _satZonasDesenhar(); }catch(e){}
+}
+
+// ── Limpeza da geometria das zonas ────────────────────────────────────────────
+// Tira o que aparece no mapa como "linha solta": fendas e pontas de largura
+// zero no contorno, buracos finos (largura média < 1,5 m) e pedaços finos ou
+// minúsculos (< 50 m²). São restos do corte antigo (a linha virava um polígono
+// fininho, subtraído das zonas de baixo) e de cortes rentes a uma divisa. O
+// resto do contorno não muda.
+function _satzMed(r,kx,ky){ let A=0,P=0; for(let i=0;i<r.length-1;i++){ const x1=r[i][0]*kx,y1=r[i][1]*ky,x2=r[i+1][0]*kx,y2=r[i+1][1]*ky; A+=x1*y2-x2*y1; P+=Math.hypot(x2-x1,y2-y1); } return { A:Math.abs(A)/2, P }; }
+function _satzAnelFino(r,kx,ky){ if(!r||r.length<4) return true; const m=_satzMed(r,kx,ky); return m.A<50||(m.P>0&&2*m.A/m.P<1.5); }
+function _satzLimparContorno(r,kx,ky){
+  let p=r.slice(0,-1);
+  const d=(a,b)=>Math.hypot((a[0]-b[0])*kx,(a[1]-b[1])*ky);
+  for(let volta=0;volta<500;volta++){
+    const n=p.length; if(n<3) return null;
+    let corte=null;
+    // fenda/ponta de largura zero: o contorno sai e volta quase ao mesmo ponto
+    for(let i=0;i<n&&!corte;i++) for(let k=2;k<=Math.min(120,n-2)&&!corte;k++){
+      const j=(i+k)%n; if(d(p[i],p[j])>=0.5) continue;
+      const sub=[]; for(let q=0;q<=k;q++) sub.push(p[(i+q)%n]); sub.push(sub[0]);
+      const m=_satzMed(sub,kx,ky); if(m.P>1&&2*m.A/m.P<0.3) corte=[i,k];
+    }
+    // vértice repetido ou ponta que volta pelo mesmo caminho
+    if(!corte) for(let i=0;i<n&&!corte;i++){
+      const A=p[(i-1+n)%n],B=p[i],C=p[(i+1)%n], ax=(A[0]-B[0])*kx,ay=(A[1]-B[1])*ky,cx=(C[0]-B[0])*kx,cy=(C[1]-B[1])*ky, la=Math.hypot(ax,ay),lc=Math.hypot(cx,cy);
+      if(la<1e-6||lc<1e-6||(ax*cx+ay*cy)/(la*lc)>Math.cos(3*Math.PI/180)) corte=[(i-1+n)%n,2];
+    }
+    if(!corte) break;
+    const fora=new Set(); for(let q=1;q<corte[1];q++) fora.add((corte[0]+q)%n);
+    p=p.filter((_,q)=>!fora.has(q));
+  }
+  if(p.length<3) return null;
+  p.push(p[0].slice()); return p;
+}
+// devolve { geom (null se não sobrou nada), mudou }
+function _satzLimparGeom(geom){
+  if(!geom||(geom.type!=='Polygon'&&geom.type!=='MultiPolygon')) return { geom, mudou:false };
+  const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;
+  let lat=-15; try{ lat=polys[0][0][0][1]; }catch(e){}
+  const kx=111320*Math.cos(lat*Math.PI/180), ky=110540, out=[]; let mudou=false;
+  polys.forEach(poly=>{
+    // só conta como correção o que muda o contorno (> 0,5 m); tirar ponto repetido não
+    const mexeu=(o,c)=>Math.abs(_satzMed(o,kx,ky).P-_satzMed(c,kx,ky).P)>0.5;
+    const ext=_satzLimparContorno(poly[0]||[],kx,ky);
+    if(!ext||_satzAnelFino(ext,kx,ky)){ mudou=true; return; }
+    if(mexeu(poly[0],ext)) mudou=true;
+    const furos=[];
+    poly.slice(1).forEach(h=>{ const hl=_satzLimparContorno(h,kx,ky); if(!hl||_satzAnelFino(hl,kx,ky)){ mudou=true; return; } if(mexeu(h,hl)) mudou=true; furos.push(hl); });
+    out.push([ext,...furos]);
+  });
+  if(!out.length) return { geom:null, mudou:true };
+  if(!mudou) return { geom, mudou:false };
+  return { geom: out.length===1?{ type:'Polygon', coordinates:out[0] }:{ type:'MultiPolygon', coordinates:out }, mudou:true };
+}
+function _satzAvisoLimpeza(nCorr,nRem){
+  if(!nCorr&&!nRem) return;
+  const t=[]; if(nCorr) t.push(nCorr+(nCorr===1?' zona tinha':' zonas tinham')+' pontas ou fendas finas (corrigidas)'); if(nRem) t.push(nRem+(nRem===1?' zona fina como uma linha foi removida':' zonas finas como uma linha foram removidas'));
+  toast('Limpeza das zonas: '+t.join('; ')+'. Restos de cortes antigos; nada foi salvo ainda.','ok',8000);
+}
 function _satzLimparGeomMesclada(feat){
   if(!feat || !feat.geometry) return feat;
   const g = feat.geometry;
@@ -10041,9 +10134,9 @@ function _satZonasAtualizarTooltip(item){
     const centro=item.layer.getBounds().getCenter();
     if(item.labelMarker){
       item.labelMarker.setLatLng(centro);
-      item.labelMarker.setIcon(L.divIcon({ className:'sat-zona-label-wrap', html, iconSize:null }));
+      item.labelMarker.setIcon(L.divIcon({ className:'sat-zona-label-wrap satz-rot-edit', html, iconSize:null }));
     }else{
-      item.labelMarker=L.marker(centro,{ icon:L.divIcon({ className:'sat-zona-label-wrap', html, iconSize:null }), interactive:false, zIndexOffset:500 });
+      item.labelMarker=L.marker(centro,{ icon:L.divIcon({ className:'sat-zona-label-wrap satz-rot-edit', html, iconSize:null }), interactive:false, zIndexOffset:500 });
       if(S.satZonas.labelGrupo) S.satZonas.labelGrupo.addLayer(item.labelMarker);
       else item.labelMarker.addTo(S.map);
     }
@@ -10101,7 +10194,7 @@ function renderSatzLista(){
     return '<div class="satz-item'+(editando?' editando':'')+(selecionada?' selecionada':'')+'"'+estiloDup+tituloDup+' onclick="_satZonasCliqueNaLista(event,\''+it.id+'\')">'+
       '<span class="satz-cor" style="background:'+it.cor+'"></span>'+
       (it.semId ? '<span style="flex:1;font-size:11px;color:var(--muted);font-weight:700">Zona sem ID</span>' : '<input type="text" value="'+it.nome.replace(/"/g,'&quot;')+'" onclick="event.stopPropagation()" onchange="satZonasRenomear(\''+it.id+'\',this.value)">')+
-      (it.classe ? '<span title="'+_smEsc(_satzClasseRotulo(it))+'" style="flex-shrink:0;font-size:10px;font-weight:700;border-radius:6px;padding:1px 5px;background:'+_satzCorItem(it)+';color:'+(_satzCorItem(it)==='#f2cf3a'?'#24271f':'#fff')+';">'+_smEsc(_satzClasseSigla(it))+'</span>' : '')+
+      (it.classe ? '<span title="'+_smEsc(_satzClasseRotulo(it))+'" style="flex:0 1 auto;min-width:0;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;font-weight:700;border-radius:6px;padding:1px 5px;background:'+_satzCorItem(it)+';color:'+(_satzCorItem(it)==='#f2cf3a'?'#24271f':'#fff')+';">'+_smEsc(_satzClasseSigla(it))+'</span>' : '')+
       (duplicada ? '<span style="color:#e0392b;font-size:13px;" title="Nome duplicado">⚠️</span>' : '')+
       '<span class="satz-area">'+ha.toFixed(2)+' ha</span>'+
       '<span class="satz-icone'+(editando?' editando':'')+'" onclick="event.stopPropagation();satZonasEditarToggle(\''+it.id+'\')" title="'+(editando?'Concluir edição desta zona':'Arrastar vértices desta zona')+'">'+(editando?'✓':'✎')+'</span>'+
@@ -10235,9 +10328,9 @@ function _satZonasAplicarCorte(linhaLayer){
       // properties of undefined (reading 'type')", exatamente o erro visto.
       const resultado = turf.difference(turf.feature(poligonoGeo), linhaBuf);
       if(!resultado){ return; } // corte não separou nada (linha não atravessou de lado a lado)
-      const pecas = resultado.geometry.type==='MultiPolygon'
+      const pecas = (resultado.geometry.type==='MultiPolygon'
         ? resultado.geometry.coordinates.map(c=>({ type:'Polygon', coordinates:c }))
-        : [resultado.geometry];
+        : [resultado.geometry]).map(pg=>{ try{ return _satzLimparGeom(pg).geom; }catch(eL){ return pg; } }).filter(Boolean);   // sem lascas nem fendas
       const nOrig = poligonoGeo.type==='MultiPolygon' ? poligonoGeo.coordinates.length : 1;
       if(pecas.length<=nOrig) return; // não cortou em mais partes de verdade
       cortouAlgo=true;
@@ -10990,6 +11083,7 @@ function _satLimparCamada(){
   if(satLblTgl) satLblTgl.addEventListener('click',function(){
     S.sat.mostrarLabels=!S.sat.mostrarLabels;
     this.classList.toggle('on', S.sat.mostrarLabels);
+    try{ _satzRotulosAplicar(); }catch(e){}   // o mesmo vale para as zonas em edição
     _satZonasDesenhar();  // redesenha as zonas (com ou sem rótulos)
     if(S.sat.overlay){ try{ S.sat.overlay.bringToFront(); if(S.sat.zonasLayer) S.sat.zonasLayer.bringToFront(); }catch(e){} }
   });
@@ -13937,7 +14031,7 @@ function _perimetroLimparEstadoSatelite(){
 function _satZonasAutoLimparPreview(){
   if(S.satZonasAuto.preview){ try{ S.map.removeLayer(S.satZonasAuto.preview); }catch(e){} S.satZonasAuto.preview=null; }
   S.satZonasAuto.resultado=null;
-  if(S.satAuto){ S.satAuto.previa=null; if(S.satAuto.modoMapa==='zonas') S.satAuto.modoMapa='estab'; }
+  if(S.satAuto){ S.satAuto.previa=null; S.satAuto.carr=null; S.satAuto.carrInfo=null; if(S.satAuto.modoMapa==='zonas'||S.satAuto.modoMapa==='limites'||S.satAuto.modoMapa==='carreadores') S.satAuto.modoMapa='estab'; }
   _satzPreviaRender();
 }
 // Fechar (×) sem aceitar descarta a prévia: ela não pode ficar no mapa sem o
@@ -13985,6 +14079,111 @@ function _satZonasAutoWorkerSource(){ return `
 // Erros do motor voltam como mensagem (type:'error') — sem isso chegavam ao
 // navegador como "Uncaught Error: …" e o worker não era encerrado.
 self.onmessage=function(ev){try{if(ev.data&&ev.data.modo==='manchas')_cgGerarManchas(ev.data);else _cgGerarZonas(ev);}catch(err){self.postMessage({type:'error',message:String((err&&err.message)||err)});}};
+// ── Carreadores: faixas finas e compridas de IV baixo ─────────────────────
+// Filtro de linha em 8 direções: a média ao longo de um trecho de ~50 m tem de
+// ficar abaixo das DUAS faixas paralelas a ~20 m de cada lado (mancha baixa
+// larga não passa, porque os lados também são baixos). Ficam os trechos
+// compridos (≥ 150 m) e finos, longe da borda; pequenas falhas são emendadas
+// ao longo da direção da linha. Devolve null se não houver carreador.
+function _cgCarreadores(val,leit,inside,w,h,cellM){
+  const n=w*h,hl=Math.max(2,Math.round(25/cellM)),so=Math.max(1,Math.round(20/cellM));
+  const R=new Float32Array(n).fill(NaN),A=new Int8Array(n).fill(-1);
+  let soma=0,cont=0;for(let i=0;i<n;i++)if(leit[i]&&isFinite(val[i])){soma+=val[i];cont++;}
+  if(cont<50)return null;const med=soma/cont;if(!(med>0))return null;
+  const off=[];for(let k=0;k<8;k++){const t=k*Math.PI/8,ux=Math.cos(t),uy=Math.sin(t),nx=-uy,ny=ux,c=[],a=[],b=[];
+    for(let s=-hl;s<=hl;s++){c.push(Math.round(s*ux),Math.round(s*uy));a.push(Math.round(s*ux+so*nx),Math.round(s*uy+so*ny));b.push(Math.round(s*ux-so*nx),Math.round(s*uy-so*ny));}
+    off.push([c,a,b]);}
+  const L=2*hl+1,rs=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!leit[i])continue;let best=-Infinity,bk=-1;
+    for(let k=0;k<8;k++){const o=off[k];let ok=true;const m=[0,0,0];
+      for(let q=0;q<3&&ok;q++){const P=o[q];let sm=0,ct=0;for(let t=0;t<L;t++){const xx=x+P[2*t],yy=y+P[2*t+1];if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(!inside[j]||!isFinite(val[j]))continue;sm+=val[j];ct++;}
+        if(ct<L*0.6)ok=false;else m[q]=sm/ct;}
+      if(!ok)continue;const r=Math.min(m[1],m[2])-m[0];if(r>best){best=r;bk=k;}}
+    if(bk>=0){R[i]=100*best/med;A[i]=bk;rs.push(R[i]);}}
+  if(rs.length<50)return null;
+  rs.sort((a,b)=>a-b);const rm=rs[rs.length>>1],dev=rs.map(r=>Math.abs(r-rm)).sort((a,b)=>a-b),mad=1.4826*dev[dev.length>>1];
+  const T1=Math.max(8,rm+6*mad),T2=Math.max(5,rm+3.5*mad);
+  // histerese: trechos de resposta média que tocam um ponto de resposta forte
+  const fraco=new Uint8Array(n);for(let i=0;i<n;i++)if(R[i]>=T2)fraco[i]=1;
+  const comp=new Int32Array(n).fill(-1),B=new Uint8Array(n);let trechos=0,pxTot=0,kmTot=0;
+  for(let i0=0;i0<n;i0++){if(!fraco[i0]||comp[i0]>=0)continue;const q=[i0];comp[i0]=i0;let forte=false;
+    for(let qi=0;qi<q.length;qi++){const p=q[qi],px=p%w,py=(p/w)|0;if(R[p]>=T1)forte=true;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=px+dx,yy=py+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(fraco[j]&&comp[j]<0){comp[j]=i0;q.push(j);}}}
+    if(!forte||q.length<4)continue;
+    // comprido e fino: eixo principal ≥ 150 m e pouca área para o tamanho
+    let mx=0,my=0;for(const p of q){mx+=p%w;my+=(p/w)|0;}mx/=q.length;my/=q.length;
+    let cxx=0,cyy=0,cxy=0;for(const p of q){const ddx=p%w-mx,ddy=((p/w)|0)-my;cxx+=ddx*ddx;cyy+=ddy*ddy;cxy+=ddx*ddy;}
+    cxx/=q.length;cyy/=q.length;cxy/=q.length;const tr=cxx+cyy,dt=cxx*cyy-cxy*cxy,l1=tr/2+Math.sqrt(Math.max(0,tr*tr/4-dt));
+    const comp_px=Math.sqrt(12*l1);if(comp_px*cellM<150||q.length/(comp_px*comp_px)>0.2)continue;
+    // linha (mesmo curva): pixels vizinhos "apontam" para o mesmo lado; ruído não
+    let par=0,igual=0;for(const p of q){const px=p%w,py=(p/w)|0,k=A[p];if(k<0)continue;
+      for(let dy=0;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(dy===0&&dx<1)continue;const xx=px+dx,yy=py+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(comp[j]!==i0||A[j]<0)continue;par++;const dk=Math.abs(A[j]-k);if(Math.min(dk,8-dk)<=1)igual++;}}
+    if(!par||igual/par<0.6)continue;
+    trechos++;pxTot+=q.length;kmTot+=comp_px*cellM/1000;
+
+    // marca e emenda pequenas falhas ao longo da direção do trecho
+    const g=Math.max(1,Math.round(20/cellM));
+    for(const p of q){B[p]=1;const k=A[p];if(k<0)continue;const t=k*Math.PI/8,ux=Math.cos(t),uy=Math.sin(t),px=p%w,py=(p/w)|0;
+      for(let s=-g;s<=g;s++){const xx=Math.round(px+s*ux),yy=Math.round(py+s*uy);if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(inside[j])B[j]=1;}}}
+  if(!trechos)return null;
+  // fecha as pontas: a detecção para ~20 m antes da borda (faixa misturada) e
+  // pode falhar em trechos curtos. Afina cada trecho até a linha central; de cada
+  // ponta dessa linha segue na direção dos últimos ~50 m (±15°) por até ~150 m.
+  // Se chegar à borda, a uma ilha de mata ou a outro trecho, o caminho vira
+  // carreador; ponta que não chega a nada fica como está.
+  const Sk=_cgEsqueleto(B,w,h),G=Math.max(3,Math.round(150/cellM)),ext=[];
+  const vizSk=(i)=>{const x=i%w,y=(i/w)|0,o=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(Sk[j])o.push(j);}return o;};
+  for(let p=0;p<n;p++){if(!Sk[p])continue;const vz=vizSk(p);if(vz.length!==1)continue;
+    const volta=[p];let b=vz[0];for(let s=0;s<Math.max(4,Math.round(50/cellM))&&b>=0;s++){volta.push(b);const nx=vizSk(b).filter(j=>volta.indexOf(j)<0);b=nx.length?nx[0]:-1;}
+    if(volta.length<4)continue;
+    const fim=volta[volta.length-1],dx0=p%w-fim%w,dy0=((p/w)|0)-((fim/w)|0),L0=Math.hypot(dx0,dy0);if(!L0)continue;
+    const perto=new Set(volta);
+    for(const da of [0,-0.26,0.26]){const c=Math.cos(da),sn=Math.sin(da),ux=(dx0*c-dy0*sn)/L0,uy=(dx0*sn+dy0*c)/L0,cam=[];let chegou=false;
+      for(let s=1;s<=G;s++){const xx=Math.round(p%w+s*ux),yy=Math.round(((p/w)|0)+s*uy);if(xx<0||yy<0||xx>=w||yy>=h){chegou=true;break;}const j=yy*w+xx;if(!inside[j]){chegou=true;break;}if(B[j]){if(s>3&&!perto.has(j)){chegou=true;break;}continue;}cam.push(j);}
+      if(chegou){for(const j of cam)ext.push(j);break;}}}
+  for(const j of ext)B[j]=1;
+  let nb=0;for(let i=0;i<n;i++)if(B[i])nb++;
+  if(nb>0.15*cont)return null;   // imagem com estrutura demais para separar carreador de ruído
+  return {B:B,info:{trechos:trechos,km:+kmTot.toFixed(2),px:nb}};
+}
+// "Quadras": pedaços do talhão separados por carreadores (4-conectado).
+// Quadra pequena (< minQ) não prende ninguém: fica livre (-1).
+function _cgQuadras(B,inside,W,w,h,minQ){
+  const n=w*h,quad=new Int32Array(n).fill(-1);let nq=0;const area=[];
+  for(let i0=0;i0<n;i0++){if(!inside[i0]||B[i0]||quad[i0]>=0)continue;const q=[i0];quad[i0]=nq;let a=0;
+    for(let qi=0;qi<q.length;qi++){const p=q[qi];a+=W[p];const x=p%w;const vz=[x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w];
+      for(const j of vz){if(j<0||j>=n||!inside[j]||B[j]||quad[j]>=0)continue;quad[j]=nq;q.push(j);}}
+    area.push(a);nq++;}
+  let fixas=0;for(let i=0;i<n;i++){const q=quad[i];if(q>=0&&area[q]<minQ)quad[i]=-1;}
+  for(let q=0;q<nq;q++)if(area[q]>=minQ)fixas++;
+  return {quad:quad,fixas:fixas};
+}
+// visibilidade entre dois pixels sem atravessar carreador (Bresenham; passo em
+// diagonal entre dois pixels de carreador também bloqueia). IB = imagem integral.
+function _cgVe(B,IB,w,ax,ay,bx,by){
+  const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Math.min(ay,by),y1=Math.max(ay,by),W1=w+1;
+  if(IB[(y1+1)*W1+x1+1]-IB[y0*W1+x1+1]-IB[(y1+1)*W1+x0]+IB[y0*W1+x0]===0)return true;
+  let x=ax,y=ay;const dx=Math.abs(bx-ax),dy=-Math.abs(by-ay),sx=ax<bx?1:-1,sy=ay<by?1:-1;let err=dx+dy;
+  for(let guard=0;guard<4*(dx-dy+2);guard++){if(x===bx&&y===by)return true;const e2=2*err;let mx=0,my=0;
+    if(e2>=dy){err+=dy;mx=sx;}if(e2<=dx){err+=dx;my=sy;}
+    if(mx&&my&&B[y*w+x+mx]&&B[(y+my)*w+x])return false;
+    x+=mx;y+=my;if(B[y*w+x])return false;}
+  return true;
+}
+// afina uma máscara até a linha central (Zhang-Suen)
+function _cgEsqueleto(M,w,h){
+  const S=new Uint8Array(M),P=(x,y)=>(x<0||y<0||x>=w||y>=h)?0:S[y*w+x];let mudou=true;
+  for(let volta=0;volta<200&&mudou;volta++){mudou=false;
+    for(let passo=0;passo<2;passo++){const del=[];
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!S[y*w+x])continue;
+        const p2=P(x,y-1),p3=P(x+1,y-1),p4=P(x+1,y),p5=P(x+1,y+1),p6=P(x,y+1),p7=P(x-1,y+1),p8=P(x-1,y),p9=P(x-1,y-1),nb=p2+p3+p4+p5+p6+p7+p8+p9;
+        if(nb<2||nb>6)continue;const sq=[p2,p3,p4,p5,p6,p7,p8,p9,p2];let tr=0;for(let k=0;k<8;k++)if(!sq[k]&&sq[k+1])tr++;if(tr!==1)continue;
+        if(passo===0){if(p2*p4*p6||p4*p6*p8)continue;}else{if(p2*p4*p8||p2*p6*p8)continue;}
+        del.push(y*w+x);}
+      for(const i of del)S[i]=0;if(del.length)mudou=true;}}
+  return S;
+}
+function _cgIntegral(B,w,h){const W1=w+1,IB=new Int32Array(W1*(h+1));for(let y=0;y<h;y++){let lin=0;for(let x=0;x<w;x++){lin+=B[y*w+x];IB[(y+1)*W1+x+1]=IB[y*W1+x+1]+lin;}}return IB;}
 // ── Motor de zonas v2 ─────────────────────────────────────────────────────
 // 1) Borda: pixels que não estão inteiros dentro do perímetro (misturados com
 //    carreador/estrada) e os primeiros ~20 m de borda não entram na
@@ -14036,6 +14235,10 @@ function _cgGerarZonas(ev){
     cur=next;known=nk;if(!changed)break;
   }
   for(let i=0;i<n;i++)if(inside[i]&&!known[i])cur[i]=mean;
+  // carreadores (opcional): viram divisa das zonas
+  let Bc=null,carrInfo=null;
+  if(d.carreadores){const latC=d.ymax-(h/2)*d.py,cellM=Math.min(d.px*111320*Math.cos(latC*Math.PI/180),d.py*110540);
+    const rc=_cgCarreadores(cur,base,inside,w,h,cellM);if(rc){Bc=rc.B;carrInfo=rc.info;}}
 
   // Suavização: mediana 3x3 + gaussiana na escala da zona (só pixels de dentro).
   post('Suavizando na escala das zonas…',14);
@@ -14083,15 +14286,25 @@ function _cgGerarZonas(ev){
   // semente vai para o ponto de menor gradiente vizinho (não nasce em cima de uma divisa)
   const grad=i=>{const x=i%w,y=(i/w)|0;if(x<1||y<1||x>=w-1||y>=h-1)return 1e9;const a=smooth[i+1]-smooth[i-1],b=smooth[i+w]-smooth[i-w];return a*a+b*b;};
   cen=cen.map(c=>{let bx=c[0],by=c[1],bg=grad(by*w+bx);for(let yy=c[1]-1;yy<=c[1]+1;yy++)for(let xx=c[0]-1;xx<=c[0]+1;xx++){if(!insideAt(xx,yy))continue;const g=grad(yy*w+xx);if(g<bg){bg=g;bx=xx;by=yy;}}return [bx,by,smooth[by*w+bx]];});
+  // com carreadores: semente não fica em cima de um, e ninguém "enxerga" através dele
+  let IB=null,quad=null;
+  if(Bc){IB=_cgIntegral(Bc,w,h);quad=_cgQuadras(Bc,inside,W,w,h,0.35*alvo).quad;
+    cen=cen.map(c=>{if(!Bc[c[1]*w+c[0]])return c;for(let r=1;r<=4;r++)for(let yy=c[1]-r;yy<=c[1]+r;yy++)for(let xx=c[0]-r;xx<=c[0]+r;xx++){if(!insideAt(xx,yy)||Bc[yy*w+xx])continue;return [xx,yy,smooth[yy*w+xx]];}return [NaN,NaN,NaN];});}
   const lab=new Int32Array(n).fill(-1),dst=new Float64Array(n),R=1.5*Sp;
   for(let it=0;it<10;it++){
     dst.fill(Infinity);lab.fill(-1);
     for(let k=0;k<cen.length;k++){const cx=cen[k][0],cy=cen[k][1],cv=cen[k][2];if(!isFinite(cx))continue;
       const x0=Math.max(0,Math.floor(cx-R)),x1=Math.min(w-1,Math.ceil(cx+R)),y0=Math.max(0,Math.floor(cy-R)),y1=Math.min(h-1,Math.ceil(cy+R));
-      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*w+x;if(!inside[i])continue;const dc=(smooth[i]-cv)/sigIV,dd=((x-cx)*(x-cx)+(y-cy)*(y-cy))/(Sp*Sp),D=alfa*dc*dc+dd;if(D<dst[i]){dst[i]=D;lab[i]=k;}}}
+      const sxr=Math.round(cx),syr=Math.round(cy);
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*w+x;if(!inside[i])continue;if(Bc&&Bc[i])continue;const dc=(smooth[i]-cv)/sigIV,dd=((x-cx)*(x-cx)+(y-cy)*(y-cy))/(Sp*Sp),D=alfa*dc*dc+dd;if(D<dst[i]){if(Bc&&!_cgVe(Bc,IB,w,sxr,syr,x,y))continue;dst[i]=D;lab[i]=k;}}}
     const acc=cen.map(()=>[0,0,0,0]);
     for(let i=0;i<n;i++){const k=lab[i];if(k<0)continue;const a=acc[k];a[0]+=i%w;a[1]+=(i/w)|0;a[2]+=smooth[i];a[3]++;}
     cen=cen.map((c,k)=>acc[k][3]?[acc[k][0]/acc[k][3],acc[k][1]/acc[k][3],acc[k][2]/acc[k][3]]:[NaN,NaN,NaN]);
+    // com carreadores: a semente vai para o pixel da própria zona mais perto do centro
+    // (o centro de uma zona curva pode cair do outro lado do carreador)
+    if(Bc){const bd=new Float64Array(cen.length).fill(Infinity),bi=new Int32Array(cen.length).fill(-1);
+      for(let i=0;i<n;i++){const k=lab[i];if(k<0)continue;const ddx=i%w-cen[k][0],ddy=((i/w)|0)-cen[k][1],dd=ddx*ddx+ddy*ddy;if(dd<bd[k]){bd[k]=dd;bi[k]=i;}}
+      cen=cen.map((c,k)=>bi[k]>=0?[bi[k]%w,(bi[k]/w)|0,c[2]]:c);}
   }
   const zones=new Int32Array(n);zones.fill(-1);let zid=cen.length;
   for(let i=0;i<n;i++)if(inside[i])zones[i]=lab[i];
@@ -14106,9 +14319,13 @@ function _cgGerarZonas(ev){
   function compact(){let map=new Map(),next=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]>=0){if(!map.has(zones[i]))map.set(zones[i],next++);zones[i]=map.get(zones[i]);}zid=next;}
   // área (pesada pela fração dentro do perímetro), IV, perímetro e divisas de cada zona
   function estat(){const A=new Float64Array(zid),c=new Int32Array(zid),s=new Float64Array(zid),s2=new Float64Array(zid),per=new Float64Array(zid),viz=new Map(),temViz=new Uint8Array(zid);
+    const zq=quad?new Int32Array(zid).fill(-2):null;
     for(let i=0;i<n;i++){const z=zones[i];if(z<0)continue;A[z]+=W[i];c[z]++;s[z]+=smooth[i];s2[z]+=smooth[i]*smooth[i];
+      if(zq){const q=quad[i];if(q>=0){if(zq[z]===-2)zq[z]=q;else if(zq[z]!==q)zq[z]=-3;}}
       for(let di=0;di<4;di++){const j=viz4(i,di),qz=j<0?-1:zones[j];if(qz===z)continue;per[z]++;if(qz>=0&&(di===1||di===3)){const a=Math.min(z,qz),b=Math.max(z,qz),k=a*zid+b;viz.set(k,(viz.get(k)||0)+1);temViz[a]=1;temViz[b]=1;}}}
-    return{A,c,s,s2,per,viz,temViz};}
+    return{A,c,s,s2,per,viz,temViz,zq};}
+  // duas zonas podem se juntar/trocar pixels? (não, se estão em quadras diferentes)
+  const junta=(st,a,b)=>{if(!st.zq)return true;const qa=st.zq[a],qb=st.zq[b];return qa<0||qb<0||qa===qb;};
   function remap(para){let mudou=false;for(let i=0;i<n;i++){const z=zones[i];if(z>=0&&para[z]>=0&&para[z]!==z){zones[i]=para[z];mudou=true;}}return mudou;}
   // une zonas abaixo do mínimo à vizinha com mais divisa (e IV parecido)
   function mergeSmall(){
@@ -14118,7 +14335,7 @@ function _cgGerarZonas(ev){
       pequenas.sort((a,b)=>st.A[a]-st.A[b]);
       const melhor=new Map();
       st.viz.forEach((len,k)=>{const a=Math.floor(k/zid),b=k%zid;
-        for(const [p,o] of [[a,b],[b,a]]){if(!(st.A[p]<minA))continue;const share=len/Math.max(1,st.per[p]),dv=Math.abs(st.s[p]/st.c[p]-st.s[o]/st.c[o])/sigIV,soma=st.A[p]+st.A[o];
+        for(const [p,o] of [[a,b],[b,a]]){if(!(st.A[p]<minA))continue;if(!junta(st,p,o))continue;const share=len/Math.max(1,st.per[p]),dv=Math.abs(st.s[p]/st.c[p]-st.s[o]/st.c[o])/sigIV,soma=st.A[p]+st.A[o];
           const cost=1.5*(1-share)+fid*dv+(soma>maxA?100+10*(soma-maxA)/alvo:0),m=melhor.get(p);if(!m||cost<m.cost)melhor.set(p,{o,cost});}});
       const para=new Int32Array(zid).fill(-1),mexida=new Uint8Array(zid);
       for(const p of pequenas){const m=melhor.get(p);if(!m||mexida[p]||mexida[m.o])continue;para[p]=m.o;mexida[p]=1;mexida[m.o]=1;}
@@ -14145,22 +14362,24 @@ function _cgGerarZonas(ev){
     if(Math.min(a0,a1)<minA){for(const i of px)zones[i]=z;zid--;return false;}
     return true;}
   // os pixels das zonas marcadas passam para as vizinhas não marcadas (a partir da divisa)
-  function espalhar(marca){
+  function espalhar(marca){const st0=quad?estat():null;
     for(let pass=0;pass<Math.max(w,h);pass++){const out=new Int32Array(zones);let ch=0;
-      for(let i=0;i<n;i++){const z=zones[i];if(z<0||!marca[z])continue;for(let di=0;di<4;di++){const j=viz4(i,di);if(j<0)continue;const qz=zones[j];if(qz>=0&&!marca[qz]){out[i]=qz;ch++;break;}}}
+      for(let i=0;i<n;i++){const z=zones[i];if(z<0||!marca[z])continue;for(let di=0;di<4;di++){const j=viz4(i,di);if(j<0)continue;const qz=zones[j];if(qz>=0&&!marca[qz]&&(!st0||qz>=st0.c.length||junta(st0,z,qz))){out[i]=qz;ch++;break;}}}
       zones.set(out);if(!ch)break;}}
   // ajusta o número de zonas ao pedido (mantém a área média), sem passar do teto:
   //  • sobram zonas → une o par vizinho mais parecido cuja soma caiba no teto;
   //    se nenhum par cabe, a menor zona é repartida entre as vizinhas;
   //  • faltam zonas → divide a maior/mais heterogênea.
-  function ajustarNumero(){const naoDivide=new Set();
+  function ajustarNumero(){const naoDivide=new Set(),semSaida=new Set();
     for(let guard=0;guard<800;guard++){const st=estat(),vivas=[];for(let z=0;z<zid;z++)if(st.c[z]>0)vivas.push(z);const M=vivas.length;
       if(M>K){let bc=Infinity,pa=-1,pb=-1;
-        st.viz.forEach((len,k)=>{const a=Math.floor(k/zid),b=k%zid;if(st.A[a]+st.A[b]>maxA)return;const dv=Math.abs(st.s[a]/st.c[a]-st.s[b]/st.c[b])/sigIV,m=(st.A[a]+st.A[b])/alvo,share=len/Math.max(1,Math.min(st.per[a],st.per[b]));
+        st.viz.forEach((len,k)=>{const a=Math.floor(k/zid),b=k%zid;if(st.A[a]+st.A[b]>maxA)return;if(!junta(st,a,b))return;const dv=Math.abs(st.s[a]/st.c[a]-st.s[b]/st.c[b])/sigIV,m=(st.A[a]+st.A[b])/alvo,share=len/Math.max(1,Math.min(st.per[a],st.per[b]));
           const cost=fid*dv+.8*(1-share)+.3*m;if(cost<bc){bc=cost;pa=a;pb=b;}});
         if(pa>=0){const para=new Int32Array(zid).fill(-1);if(st.A[pa]<st.A[pb])para[pa]=pb;else para[pb]=pa;remap(para);continue;}
-        let menor=-1;for(const z of vivas)if(st.temViz[z]&&(menor<0||st.A[z]<st.A[menor]))menor=z;
-        if(menor<0)return;const marca=new Uint8Array(zid);marca[menor]=1;espalhar(marca);continue;}
+        let menor=-1;for(const z of vivas)if(st.temViz[z]&&!semSaida.has(z)&&(menor<0||st.A[z]<st.A[menor]))menor=z;
+        if(menor<0)return;const marca=new Uint8Array(zid);marca[menor]=1;espalhar(marca);
+        if(quad){const stx=estat();if(menor<stx.c.length&&stx.c[menor]>0)semSaida.add(menor);}
+        continue;}
       if(M<K){let zAlvo=-1,bs=-1;
         for(const z of vivas){if(naoDivide.has(z)||st.A[z]<1.15*alvo)continue;const mz=st.s[z]/st.c[z],sdz=Math.sqrt(Math.max(0,st.s2[z]/st.c[z]-mz*mz)),sc=(st.A[z]/alvo)*(1+sdz/Math.max(1e-3,d.maxZoneSd));if(sc>bs){bs=sc;zAlvo=z;}}
         if(zAlvo<0)return;if(!dividir(zAlvo))naoDivide.add(zAlvo);continue;}
@@ -14173,7 +14392,7 @@ function _cgGerarZonas(ev){
     for(let rodada=0;rodada<12;rodada++){
       for(let pass=0;pass<80;pass++){const st=estat();let moveu=false;const cand=new Map();
         for(let i=0;i<n;i++){const z=zones[i];if(z<0||st.A[z]<=maxA)continue;let bq=-1,bc=Infinity;
-          for(let di=0;di<4;di++){const j=viz4(i,di);if(j<0)continue;const qz=zones[j];if(qz<0||qz===z||st.A[qz]+W[i]>maxA*.995)continue;
+          for(let di=0;di<4;di++){const j=viz4(i,di);if(j<0)continue;const qz=zones[j];if(qz<0||qz===z||st.A[qz]+W[i]>maxA*.995)continue;if(!junta(st,z,qz))continue;
             const c=Math.abs(smooth[i]-st.s[qz]/st.c[qz])/sigIV+.5*st.A[qz]/alvo;if(c<bc){bc=c;bq=qz;}}
           if(bq>=0){if(!cand.has(z))cand.set(z,[]);cand.get(z).push({i,q:bq,c:bc});}}
         cand.forEach((lst,z)=>{lst.sort((a,b)=>a.c-b.c);let falta=st.A[z]-maxA*.97;
@@ -14236,7 +14455,7 @@ function _cgGerarZonas(ev){
     let mu=sum/count,sdz=Math.sqrt(Math.max(0,sum2/count-mu*mu));features.push({type:'Feature',properties:{ZG:features.length+1,classe:cz+1,iv_medio:mu,iv_dp:sdz,pixels:count},geometry:{type:'Polygon',coordinates:coords}});}
   let assigned=0;for(let i=0;i<n;i++)if(inside[i]&&zones[i]>=0)assigned++;
   post('Finalizando a prévia…',94);
-  self.postMessage({type:'done',features:features,metrics:{coverage,classes:best.k,inputSd:sd,lo,hi,assignedPixels:assigned,insidePixels:insideN,coverageLabels:100*assigned/insideN,zonasAlvo:K}});
+  self.postMessage({type:'done',features:features,metrics:{coverage,classes:best.k,inputSd:sd,lo,hi,assignedPixels:assigned,insidePixels:insideN,coverageLabels:100*assigned/insideN,zonasAlvo:K,carreadores:carrInfo},carr:Bc?Bc.buffer:null});
 }
 // ── Modo Automático: zonas a partir do mapa de classes (manchas) ─────────
 // Recebe a classe de cada pixel (alta/média/baixa estável, instável — ou
@@ -14273,10 +14492,14 @@ function _cgGerarManchas(d){
       for(let qi=0;qi<q.length;qi++){const p=q[qi];for(let di=0;di<4;di++){const j=viz4(p,di);if(j<0||out[j]>=0||zones[j]!==z)continue;out[j]=next;q.push(j);}}
       nc.push(zcls[z]);next++;}
     zones.set(out);zcls=nc;zid=next;}
+  let quadM=null;
   function estat(){const A=new Float64Array(zid),c=new Int32Array(zid),s=new Float64Array(zid),per=new Float64Array(zid),viz=new Map(),temViz=new Uint8Array(zid);
+    const zq=quadM?new Int32Array(zid).fill(-2):null;
     for(let i=0;i<n;i++){const z=zones[i];if(z<0)continue;A[z]+=W[i];c[z]++;s[z]+=v[i];
+      if(zq){const q=quadM[i];if(q>=0){if(zq[z]===-2)zq[z]=q;else if(zq[z]!==q)zq[z]=-3;}}
       for(let di=0;di<4;di++){const j=viz4(i,di),qz=j<0?-1:zones[j];if(qz===z)continue;per[z]++;if(qz>=0&&(di===1||di===3)){const a=Math.min(z,qz),b=Math.max(z,qz),k=a*zid+b;viz.set(k,(viz.get(k)||0)+1);temViz[a]=1;temViz[b]=1;}}}
-    return{A,c,s,per,viz,temViz};}
+    return{A,c,s,per,viz,temViz,zq};}
+  const juntaM=(st,a,b)=>{if(!st.zq)return true;const qa=st.zq[a],qb=st.zq[b];return qa<0||qb<0||qa===qb;};
   const minA=Math.max(1,+d.minCells||1);
   let sdv=0;{let m=0,k=0;for(let i=0;i<n;i++)if(inside[i]){m+=v[i];k++;}m/=Math.max(1,k);for(let i=0;i<n;i++)if(inside[i])sdv+=(v[i]-m)*(v[i]-m);sdv=Math.max(0.5,Math.sqrt(sdv/Math.max(1,k)));}
   // mancha abaixo da área mínima entra na vizinha com mais divisa (e vigor mais parecido)
@@ -14287,7 +14510,7 @@ function _cgGerarManchas(d){
       const melhor=new Map();
       st.viz.forEach((len,k)=>{const a=Math.floor(k/zid),b=k%zid;
         for(let t=0;t<2;t++){const p=t?b:a,o=t?a:b;if(!(st.A[p]<minA))continue;const share=len/Math.max(1,st.per[p]),dv=Math.abs(st.s[p]/st.c[p]-st.s[o]/st.c[o])/sdv;
-          const cost=(1-share)+0.25*dv-(st.A[o]>=minA?0.05:0),m=melhor.get(p);if(!m||cost<m.cost)melhor.set(p,{o:o,cost:cost});}});
+          const cost=(1-share)+0.25*dv-(st.A[o]>=minA?0.05:0)+(juntaM(st,p,o)?0:5),m=melhor.get(p);if(!m||cost<m.cost)melhor.set(p,{o:o,cost:cost});}});
       peq.sort((a,b)=>st.A[a]-st.A[b]);
       // uma mancha grande pode receber várias pequenas na mesma passada (sem
       // encadear: quem recebe não se move nesta passada)
@@ -14317,6 +14540,14 @@ function _cgGerarManchas(d){
   function compactar(){const map=new Map(),nc=[];let next=0;for(let i=0;i<n;i++){const z=zones[i];if(z<0)continue;if(!map.has(z)){map.set(z,next++);nc.push(zcls[z]);}zones[i]=map.get(z);}zcls=nc;zid=next;}
 
   rotularPorClasse();
+  // carreadores (opcional): cortam as manchas; os pixels do carreador vão para os dois lados
+  let Bc=null,carrInfo=null;
+  if(d.carreadores&&d.bruto&&d.leit){const bru=new Float32Array(d.bruto),lei=new Uint8Array(d.leit),latC=d.ymax-(h/2)*d.py,cellM=Math.min(d.px*111320*Math.cos(latC*Math.PI/180),d.py*110540);
+    const rc=_cgCarreadores(bru,lei,inside,w,h,cellM);
+    if(rc){Bc=rc.B;carrInfo=rc.info;quadM=_cgQuadras(Bc,inside,W,w,h,minA).quad;for(let i=0;i<n;i++)if(Bc[i])zones[i]=-1;separar();
+      for(let pass=0;pass<Math.max(w,h);pass++){const out=new Int32Array(zones);let ch=0;
+        for(let i=0;i<n;i++){if(!inside[i]||zones[i]>=0)continue;for(let di=0;di<4;di++){const j=viz4(i,di);if(j>=0&&zones[j]>=0){out[i]=zones[j];ch++;break;}}}
+        zones.set(out);if(!ch)break;}}}
   post('Unindo manchas pequenas…',30);
   unirPequenas();separar();unirPequenas();
   const raio=Math.max(0,Math.floor(+d.abertura||0));
@@ -14344,7 +14575,7 @@ function _cgGerarManchas(d){
     coords=coords.filter(rg=>rg.length>=4);if(!coords.length)continue;
     let mu=sum/count,sdz=Math.sqrt(Math.max(0,sum2/count-mu*mu));features.push({type:'Feature',properties:{ZG:features.length+1,classe:zcls[z]+1,iv_medio:mu,iv_dp:sdz,pixels:count},geometry:{type:'Polygon',coordinates:coords}});}
   post('Finalizando a prévia…',94);
-  self.postMessage({type:'done',features:features,metrics:{classes:d.nClasses||4,manchas:features.length}});
+  self.postMessage({type:'done',features:features,carr:Bc?Bc.buffer:null,metrics:{carreadores:carrInfo,classes:d.nClasses||4,manchas:features.length}});
 }`}
 
 
@@ -14471,25 +14702,27 @@ async function satZonasAutoGerar(){
     const d=_satZonasAutoExtrair(gr,idx),areaHa=_satZonasAutoAreaHa();
     if(!(areaHa>0))throw new Error('Não consegui calcular a área do perímetro.');
     // cópia só para o painel da prévia (os buffers de d vão para o motor)
-    const vis={w:d.w,h:d.h,inside:new Uint8Array(d.inside),valid:new Uint8Array(d.valid),values:new Float32Array(d.values),xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py};
+    const vis={w:d.w,h:d.h,inside:new Uint8Array(d.inside),valid:new Uint8Array(d.valid),values:new Float32Array(d.values),core:new Uint8Array(d.core),erode:d.erode,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py};
     const modo=document.getElementById('satz-auto-modo').value,areaAlvo=Math.max(.2,+document.getElementById('satz-auto-area').value||5),num=Math.max(2,+document.getElementById('satz-auto-numero').value||6);
     const nAlvo=modo==='numero'?num:Math.max(2,Math.round(areaHa/areaAlvo));
     let insideW=0;for(let i=0;i<d.inside.length;i++)if(d.inside[i])insideW+=d.weights[i];const targetCells=Math.max(8,insideW/nAlvo);
     const complexidade=(document.getElementById('satz-auto-complexidade')||{}).value||'media',cfg={baixa:{classes:3,maxSd:.10,labelSmooth:2,prunePasses:3,boundarySmooth:3},media:{classes:4,maxSd:.08,labelSmooth:2,prunePasses:2,boundarySmooth:2},alta:{classes:5,maxSd:.05,labelSmooth:1,prunePasses:1,boundarySmooth:1}}[complexidade]||{classes:4,maxSd:.08,labelSmooth:2,prunePasses:2,boundarySmooth:2};
     worker=_satZonasAutoCriarWorker();S.satZonasAuto.worker=worker;
-    const result=await new Promise((resolve,reject)=>{S.satZonasAuto._abortar=()=>reject(erroCancelado());worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){if(st)st.textContent=m.stage+' '+m.p+'%';}else if(m.type==='error'){reject(new Error(m.message||'Falha no motor de zonas.'));}else resolve(m);};worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));worker.postMessage({w:d.w,h:d.h,inside:d.inside.buffer,valid:d.valid.buffer,values:d.values.buffer,core:d.core.buffer,weights:d.weights.buffer,erode:d.erode,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py,targetCells,targetZones:nAlvo,maxClasses:cfg.classes,maxZoneSd:cfg.maxSd,labelSmooth:cfg.labelSmooth,prunePasses:cfg.prunePasses,boundarySmooth:cfg.boundarySmooth,fidelity:+document.getElementById('satz-auto-fid').value||70,minCoverage:80},[d.inside.buffer,d.valid.buffer,d.values.buffer,d.core.buffer,d.weights.buffer]);});
+    const result=await new Promise((resolve,reject)=>{S.satZonasAuto._abortar=()=>reject(erroCancelado());worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){if(st)st.textContent=m.stage+' '+m.p+'%';}else if(m.type==='error'){reject(new Error(m.message||'Falha no motor de zonas.'));}else resolve(m);};worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));worker.postMessage({w:d.w,h:d.h,inside:d.inside.buffer,valid:d.valid.buffer,values:d.values.buffer,core:d.core.buffer,weights:d.weights.buffer,erode:d.erode,xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py,targetCells,targetZones:nAlvo,maxClasses:cfg.classes,maxZoneSd:cfg.maxSd,labelSmooth:cfg.labelSmooth,prunePasses:cfg.prunePasses,boundarySmooth:cfg.boundarySmooth,fidelity:+document.getElementById('satz-auto-fid').value||70,minCoverage:80,carreadores:_satzCarrLigado()},[d.inside.buffer,d.valid.buffer,d.values.buffer,d.core.buffer,d.weights.buffer]);});
     if(cancelado())throw erroCancelado();
     _satZonasAutoEncerrarWorker();
     const feats=_satZonasAutoClip(result.features, areaHa/nAlvo);if(!feats.length)throw new Error('O processamento não produziu polígonos válidos.');
     const gj={type:'FeatureCollection',features:feats};S.satZonasAuto.resultado={geojson:gj,metrics:result.metrics,fonte:_satZonasAutoNomeCaptura(c),idx:_satRotuloIdx(idx)};
     const Kc=result.metrics&&result.metrics.classes, slot=cl=>_satzSlotAntigo(cl,Kc);
     S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(slot(f.properties.classe)||f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha'+(slot(f.properties.classe)?' · '+_satzRotuloVigor(Kc,slot(f.properties.classe)):'')+' · IV '+f.properties.iv_medio.toFixed(3))}).addTo(S.map);
-    try{ S.satZonasAuto.resultado.painel=_satzPreviaDados(vis,feats,Kc,{ modo, nAlvo, areaHa, alvoHa:modo==='numero'?areaHa/nAlvo:areaAlvo }); }catch(ePainel){ console.warn('[satZonasAuto] painel da prévia:',ePainel); }
+    try{ const pn=_satzPreviaDados(vis,feats,Kc,{ modo, nAlvo, areaHa, alvoHa:modo==='numero'?areaHa/nAlvo:areaAlvo }); pn.valsMapa=_satzValsMapa(gr,idx); pn.idx=idx; pn.carr=result.carr?new Uint8Array(result.carr):null; pn.carrInfo=(result.metrics&&result.metrics.carreadores)||null; pn.carrPedido=_satzCarrLigado(); S.satZonasAuto.resultado.painel=pn; }catch(ePainel){ console.warn('[satZonasAuto] painel da prévia:',ePainel); }
     S.satZonasAuto.previaModo='zonas'; _satzPreviaRender();
     try{S.satZonasAuto.preview.bringToFront();}catch(e){}
     const areas=feats.map(f=>f.properties.area_ha),meanA=areas.reduce((s,x)=>s+x,0)/areas.length,hom=feats.reduce((s,f)=>s+f.properties.iv_dp,0)/feats.length;
     const pior=Math.max(...feats.map(f=>f.properties.iv_dp));
     const met=document.getElementById('satz-auto-metricas');if(met){met.innerHTML='<b>'+feats.length+' zonas operacionais</b> · pedido: '+nAlvo+' zonas de '+(areaHa/nAlvo).toFixed(2)+' ha<br>'+result.metrics.classes+' classes de variabilidade · cobertura útil '+result.metrics.coverage.toFixed(0)+'%<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+meanA.toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha<br>Desvio-padrão do IV: média '+hom.toFixed(3)+' · maior '+pior.toFixed(3)+' · limite '+cfg.maxSd.toFixed(2);met.style.display='block';}
+    if(met)met.innerHTML+='<br>'+_smEsc(_satzCarrTexto(result.metrics&&result.metrics.carreadores,_satzCarrLigado()));
+    S.satZonasAuto.resultado.carreadores=(result.metrics&&result.metrics.carreadores)||null;
     if(st)st.textContent='Prévia pronta. Revise os limites no mapa antes de aceitar.';const ac=document.getElementById('satz-auto-aceitar');if(ac)ac.style.display='';
   }catch(e){
     if(e&&e.cancelado){ if(st&&!S.satZonasAuto.rodando)st.textContent='Geração cancelada.'; }
@@ -14506,16 +14739,61 @@ async function satZonasAutoGerar(){
 // Mesmo layout do Automático: mapa do talhão (zonas, limites sobre a imagem ou
 // só a imagem) e um resumo por classe de vigor. Só exibição: a geometria e os
 // números das zonas não mudam.
-function _satAutoAmplitude(P,g){
-  const a=[]; for(let i=0;i<P.length;i++) if(g.inside[i]&&isFinite(P[i])) a.push(Math.abs(P[i]));
-  if(!a.length) return 20; a.sort((x,y)=>x-y);
-  return Math.max(2,Math.min(20,Math.ceil(a[Math.floor(0.98*(a.length-1))])));
+// ── Imagem nos painéis do modal = a mesma do mapa ─────────────────────────────
+// O cálculo das zonas continua em segundo plano (em % da mediana, sem a borda).
+// Na tela aparece a imagem escolhida com a escala do mapa: o mesmo índice, a
+// mesma paleta, o mesmo modo (Relativa/Absoluta) e a mesma saturação. O slider
+// de saturação do modal é o mesmo do painel do satélite: mexer em um muda o
+// outro e o mapa, para as telas não mostrarem cores diferentes.
+function _satzValsMapa(gr, idx){
+  let mask=null; try{ mask=_satMascaraTalhao(gr); }catch(e){}
+  try{ return _satValoresValidos(gr, idx==='ndmi'?1:0, mask); }catch(e){ return []; }
+}
+function _satzEscalaImagem(vals, idx){
+  const [lo,hi]=_satLimites(vals||[], idx, S.sat.modo, S.sat.saturacao);
+  return { lo, hi, pal:SAT_PAL[idx]||SAT_PAL.evi, idx };
+}
+// mapas em % (Média de safras): a mesma saturação, em %; escala Absoluta → ±20%
+function _satzEscalaPct(P, g){
+  const fixo={ lo:-20, hi:20, pal:SATAUTO_EVI_RAMPA, pct:true };
+  if(S.sat.modo==='absoluto'||!P) return fixo;
+  const a=[]; for(let i=0;i<P.length;i++) if(g.inside[i]&&isFinite(P[i])) a.push(P[i]);
+  const [lo,hi]=_satLimites(a,'evi','relativo',S.sat.saturacao);
+  return (hi>lo)?{ lo, hi, pal:SATAUTO_EVI_RAMPA, pct:true }:fixo;
+}
+function _satzLegendaEscala(esc){
+  if(esc.pct){
+    const f=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(Math.abs(v)<10?1:0).replace('.',',')+'%';
+    return '<span style="display:flex;align-items:center;gap:6px;">'+f(esc.lo)+'<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+esc.pal.join(',')+');"></span>'+f(esc.hi)+'</span>';
+  }
+  return '<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b>'+_smEsc(_satRotuloIdx(esc.idx))+'</b>'
+    +_satLegenda(esc.lo,esc.hi,esc.idx,2).map(x=>'<span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:'+x.cor+';"></span>'+x.valor.toFixed(2)+'</span>').join('')+'</span>';
+}
+function _satzSliderHTML(id){
+  const abs=S.sat.modo==='absoluto';
+  return '<div style="display:flex;align-items:center;gap:10px;color:#e9ebe4;font-size:10.5px;">'
+    +'<label for="'+id+'" style="white-space:nowrap;font-weight:700;">Saturação</label>'
+    +'<input type="range" id="'+id+'" min="0" max="100" step="5" value="'+S.sat.saturacao+'"'
+    +(abs?' disabled title="Escala Absoluta: a saturação não se aplica. Mude a Escala para Relativa no painel do satélite."':' title="A mesma saturação do mapa: mexer aqui muda o mapa também."')
+    +' oninput="satzSaturacaoModal(this.value,\''+id+'\')" style="flex:1;min-width:80px;accent-color:#6cb32d;">'
+    +'<b id="'+id+'-val" style="min-width:52px;text-align:right;">'+(abs?'Absoluta':S.sat.saturacao+'%')+'</b></div>';
+}
+function satzSaturacaoModal(v,id){
+  v=Math.max(0,Math.min(100,Math.round(+v||0))); S.sat.saturacao=v;
+  const lb=document.getElementById((id||'')+'-val'); if(lb) lb.textContent=v+'%';
+  if(typeof S.satZonasAuto._repintar==='function'){ try{ S.satZonasAuto._repintar(); }catch(e){ console.warn('[satz] repintar:',e); } }
+  // painel do satélite e mapa: o mesmo caminho do slider de lá
+  const sl=document.getElementById('sl-sat-sat');
+  if(sl&&+sl.value!==v){ sl.value=String(v); try{ sl.dispatchEvent(new Event('input')); }catch(e){} }
 }
 function _satzPreviaDados(g, feats, K, pedido){
-  const n=g.w*g.h, vs=[];
-  for(let i=0;i<n;i++) if(g.inside[i]&&g.valid[i]&&isFinite(g.values[i])) vs.push(g.values[i]);
+  // mesma área de leitura do cálculo das zonas: sem a faixa de borda (~20 m), que
+  // mistura o talhão com estrada/vizinho. A borda é preenchida pelos vizinhos,
+  // como o motor faz; sem isso ela puxava a escala de cores para ±20%.
+  const n=g.w*g.h, vs=[], leit=g.core?_satAutoLeitura(g):g.inside;
+  for(let i=0;i<n;i++) if(leit[i]&&g.valid[i]&&isFinite(g.values[i])) vs.push(g.values[i]);
   const med=_satAutoMediana(vs), P=new Float32Array(n).fill(NaN);
-  if(med>0) for(let i=0;i<n;i++) if(g.inside[i]&&g.valid[i]&&isFinite(g.values[i])) P[i]=100*(g.values[i]/med-1);
+  if(med>0) for(let i=0;i<n;i++) if(leit[i]&&g.valid[i]&&isFinite(g.values[i])) P[i]=100*(g.values[i]/med-1);
   const Pd=_satAutoPreencherValores(P,g);
   const sl=f=>_satzSlotAntigo(f.properties.classe,K);
   const zonas={ type:'FeatureCollection', features:feats.map(f=>({ type:'Feature', geometry:f.geometry, properties:{ ZG:f.properties.ZG, classe:sl(f)||f.properties.classe } })) };
@@ -14523,13 +14801,25 @@ function _satzPreviaDados(g, feats, K, pedido){
     const fs=feats.filter(f=>sl(f)===num), ha=fs.reduce((s,f)=>s+(+f.properties.area_ha||0),0), iv=fs.reduce((s,f)=>s+(+f.properties.iv_medio||0)*(+f.properties.area_ha||0),0);
     return { numero:num, nome:_satzRotuloVigor(K,num), cor:SATZ_CLASSE_CORES[num-1], zonas:fs.length, ha, vigor:(ha>0&&med>0)?100*(iv/ha/med-1):NaN };
   });
-  return { g, Pd, amp:_satAutoAmplitude(Pd,g), zonas, K, classes, med, pedido, n:feats.length };
+  return { g, Pd, zonas, K, classes, med, pedido, n:feats.length };
 }
 function satzPreviaModo(m){ S.satZonasAuto.previaModo=m; _satzPreviaRender(); }
+function _satzCarrLigado(){ const c=document.getElementById('satz-auto-carr'); return !c||!!c.checked; }
+function _satzCarrTexto(info,pedido){
+  if(!pedido) return 'Carreadores: não usados (opção desligada).';
+  if(!info||!info.trechos) return 'Carreadores: nenhum detectado nesta imagem.';
+  return 'Carreadores: '+info.trechos+(info.trechos===1?' trecho':' trechos')+' · '+(+info.km).toFixed(1).replace('.',',')+' km usados como divisa das zonas.';
+}
+// mudar a opção vale para a próxima prévia (a atual foi feita com a opção anterior)
+function satzCarrMudou(){
+  const st=document.getElementById('satz-auto-status');
+  if(st&&(S.satZonasAuto.resultado||(S.satAuto&&S.satAuto.previa))) st.textContent='Opção dos carreadores alterada: clique em “Gerar novamente” para refazer a prévia.';
+}
 function _satzPreviaRender(){
   const box=document.getElementById('satz-prev-res'); if(!box) return;
   const modoDef=((document.getElementById('satz-auto-modo')||{}).value)||'area';
   const r=S.satZonasAuto.resultado, p=r&&r.painel, cx=document.getElementById('satz-auto-caixa');
+  if(S.satZonasAuto._repintar&&S.satZonasAuto._repintar.dono==='prev') S.satZonasAuto._repintar=null;
   if(!p||modoDef==='auto'){
     box.style.display='none'; box.innerHTML='';
     if(cx&&modoDef!=='auto'&&!S.satZonasAuto.rodando) cx.style.width='min(520px,96vw)';   // gerando de novo: não encolhe no meio
@@ -14539,12 +14829,15 @@ function _satzPreviaRender(){
   box.style.display='flex';
   const g=p.g, pct=v=>isFinite(v)?((v>=0.5?'+':(v<=-0.5?'−':''))+Math.abs(Math.round(v))+'%'):'–';
   const modos=[['zonas','Zonas (prévia)'],['limites','Limites sobre a imagem'],['imagem','Imagem']];
+  if(p.carrInfo&&p.carr) modos.push(['carreadores','Carreadores']);
   let modo=S.satZonasAuto.previaModo; if(!modos.some(m=>m[0]===modo)) modo=S.satZonasAuto.previaModo='zonas';
-  const [mw,mh]=_satAutoTamanho(g,640,440), amp=p.amp||20;
-  const legenda=modo==='zonas'
-    ? p.classes.map(c=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+c.cor+';"></span>'+_smEsc(c.nome)+'</span>').join('')
-    : '<span style="display:flex;align-items:center;gap:6px;">−'+amp+'%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>+'+amp+'%</span>';
-  const legMapa={ zonas:'Prévia · '+p.n+' zonas', limites:'Limites das zonas · IV em % da mediana', imagem:'Imagem · IV em % da mediana' }[modo];
+  const comImagem=modo!=='zonas', vals=p.valsMapa||Array.from(g.values).filter(v=>isFinite(v)), idxP=p.idx||'evi';
+  const esc=_satzEscalaImagem(vals, idxP);
+  const [mw,mh]=_satAutoTamanho(g,640,440);
+  const legenda=comImagem
+    ? '<span id="satz-prev-leg" style="display:flex;">'+_satzLegendaEscala(esc)+'</span>'
+    : p.classes.map(c=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+c.cor+';"></span>'+_smEsc(c.nome)+'</span>').join('');
+  const legMapa={ zonas:'Prévia · '+p.n+' zonas', limites:'Limites das zonas sobre a imagem', imagem:'Imagem escolhida · como no mapa', carreadores:'Carreadores detectados (azul) e limites' }[modo];
   let h='<div style="display:flex;flex-wrap:wrap;gap:14px;">';
   h+='<div style="flex:3 1 460px;min-width:0;background:#2f322c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">';
   h+='<div style="display:flex;gap:3px;flex-wrap:wrap;background:rgba(20,22,17,.6);border-radius:9px;padding:3px;align-self:flex-start;">';
@@ -14552,18 +14845,27 @@ function _satzPreviaRender(){
   h+='</div>';
   h+='<canvas id="satz-prev-mapa" width="'+mw+'" height="'+mh+'" role="img" aria-label="'+_smEsc(legMapa)+'" style="width:100%;max-width:'+mw+'px;height:auto;align-self:center;"></canvas>';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#e9ebe4;font-size:10.5px;"><span style="display:flex;gap:9px;flex-wrap:wrap;">'+legenda+'</span><b>'+_smEsc(legMapa)+'</b></div>';
+  if(comImagem) h+=_satzSliderHTML('satz-prev-sat');
   h+='</div>';
   const ped=p.pedido||{}, pedTxt=ped.modo==='numero'?('Pedido: '+ped.nAlvo+' zonas'):('Pedido: zonas de '+String(+(ped.alvoHa||0).toFixed(2)).replace('.',',')+' ha em média');
   h+='<div style="flex:2 1 300px;min-width:0;border:1px solid var(--border);border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:11px;">';
   h+='<div style="font-size:14px;font-weight:700;">Prévia das zonas</div>';
   h+='<div style="display:flex;align-items:baseline;gap:8px;"><span style="font-size:26px;font-weight:700;color:var(--accent);">'+p.n+'</span><span style="font-size:12px;color:var(--ink);">zonas · '+_smEsc(pedTxt)+'</span></div>';
+  h+='<div style="font-size:11px;line-height:1.45;color:'+(p.carrInfo?'#1f6f8b':'var(--muted)')+';">'+_smEsc(_satzCarrTexto(p.carrInfo,p.carrPedido!==false))+'</div>';
   h+='<div><div style="display:grid;grid-template-columns:minmax(0,1fr) 44px 62px 52px;font-size:10px;color:var(--muted);padding-bottom:5px;border-bottom:1px solid var(--border);"><span>Classe</span><span style="text-align:right;">Zonas</span><span style="text-align:right;">Área (ha)</span><span style="text-align:right;">Vigor</span></div>';
   p.classes.forEach(c=>{ h+='<div style="display:grid;grid-template-columns:minmax(0,1fr) 44px 62px 52px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid #eef0ea;"><span style="display:flex;align-items:center;gap:7px;font-weight:700;"><span style="width:11px;height:11px;border-radius:3px;background:'+c.cor+';flex:none;"></span>'+_smEsc(c.nome)+'</span><span style="text-align:right;">'+c.zonas+'</span><span style="text-align:right;">'+c.ha.toFixed(1).replace('.',',')+'</span><span style="text-align:right;font-weight:700;">'+pct(c.vigor)+'</span></div>'; });
   h+='</div>';
-  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = IV médio das zonas da classe em relação à mediana do talhão. '+p.K+' classes de vigor separadas pelos dados (o tamanho das zonas segue o pedido). Para refazer, ajuste os campos acima e clique em “Gerar novamente”.')+'</div>';
+  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = IV médio das zonas da classe em relação à mediana do talhão. A imagem é a mesma do mapa (mesma escala e saturação); o cálculo das classes usa a imagem em % da mediana, sem a faixa de borda. '+p.K+' classes de vigor separadas pelos dados (o tamanho das zonas segue o pedido). Para refazer, ajuste os campos acima e clique em “Gerar novamente”.')+'</div>';
   h+='</div></div>';
   box.innerHTML=h;
-  _satAutoPintar(document.getElementById('satz-prev-mapa'), g, modo==='zonas'?'zonas':'valores', p.Pd, modo==='imagem'?null:p.zonas, amp);
+  const cv=document.getElementById('satz-prev-mapa');
+  if(!comImagem){ _satAutoPintar(cv, g, 'zonas', p.Pd, p.zonas); return; }
+  const pintar=()=>{
+    const e=_satzEscalaImagem(vals, idxP); S.satZonasAuto._escalaModal=e;
+    _satAutoPintar(cv, g, 'valores', g.values, modo==='imagem'?null:p.zonas, e, modo==='carreadores'?p.carr:null);
+    const lg=document.getElementById('satz-prev-leg'); if(lg) lg.innerHTML=_satzLegendaEscala(e);
+  };
+  pintar(); pintar.dono='prev'; S.satZonasAuto._repintar=pintar;
 }
 function satZonasAutoAceitar(){
   const r=S.satZonasAuto.resultado;if(!r||!r.geojson||!r.geojson.features.length)return;
@@ -15058,7 +15360,6 @@ function _satAutoClassesImagem(an){
   const Wc={}, sv={}, cv={}; let Wtot=0;
   for(let i=0;i<n;i++){ if(!g.inside[i]||cls[i]<0) continue; const q=cls[i], wi=g.weights[i]; Wc[q]=(Wc[q]||0)+wi; Wtot+=wi; const v=P[i]; if(an.leit[i]&&isFinite(v)){ sv[q]=(sv[q]||0)+v; cv[q]=(cv[q]||0)+1; } }
   r.classes=numeros.map(num=>({ numero:num, nome:_satzRotuloVigor(r.k,num), cor:SATZ_CLASSE_CORES[num-1], ha:Wtot?an.areaHa*(Wc[num-1]||0)/Wtot:0, vigor:cv[num-1]?sv[num-1]/cv[num-1]:NaN }));
-  r.amp=_satAutoAmplitude(_satAutoPreencherValores(P,g),g);
   if(r.k===1) r.alerta='Imagem praticamente homogênea: o desvio-padrão do IV ('+sdIV.toFixed(3).replace('.',',')+') fica abaixo de 0,008, o mesmo limite do modo por tamanho de zona. Sai uma zona só.';
   const avisos=['Estabilidade entre safras não verificada: as zonas mostram a variabilidade desta imagem.'];
   const vgs=r.classes.map(c=>c.vigor).filter(v=>isFinite(v));
@@ -15117,7 +15418,7 @@ async function _satAutoAnalisarImagem(){
     if(!prep.ok) throw new Error('A imagem selecionada não tem pixels válidos suficientes no talhão ('+prep.motivo+'). Escolha outra data ou uma Média de Safras.');
     const an={ token:S.tokenAtual, base:'imagem', g, leit, amostra:_satAutoAmostra(leit), indice:idx, areaHa, ciclos:[], curva:null, periodo:null, falhos:[], prep,
       chaveImg:_satAutoChaveImg(c), nomeImg:_satZonasAutoNomeCaptura(c), media:!!c.media, nMedio:(c.media&&c.meta&&c.meta.n_medio!=null&&isFinite(+c.meta.n_medio))?+c.meta.n_medio:null,
-      nCenas:c.media?_satAutoNCenas(c.meta):null };
+      nCenas:c.media?_satAutoNCenas(c.meta):null, valsMapa:_satzValsMapa(gr,idx) };
     S.satAuto.analise=an; S.satAuto.sel={}; S.satAuto.motivo={}; S.satAuto.modoMapa='final'; S.satAuto.previa=null;
     _satAutoRecalcular();
     const r=S.satAuto.comb;
@@ -15340,16 +15641,18 @@ function _satAutoBBox(g){
 }
 function _satAutoAspecto(g){ const bb=_satAutoBBox(g), lat=g.ymax-((bb.y0+bb.y1)/2)*g.py, mx=g.px*111320*Math.cos(lat*Math.PI/180), my=g.py*110540; return ((bb.y1-bb.y0+1)*my)/Math.max(1e-9,(bb.x1-bb.x0+1)*mx); }
 function _satAutoTamanho(g, larg, altMax){ const a=Math.max(0.25,Math.min(3,_satAutoAspecto(g))); let w=larg,h=Math.round(larg*a); if(h>altMax){ h=altMax; w=Math.round(h/a); } return [Math.max(20,w),Math.max(20,h)]; }
-function _satAutoPintar(cv, g, tipo, dados, zonas, amp){
+function _satAutoPintar(cv, g, tipo, dados, zonas, amp, marcas){
   if(!cv||!cv.getContext||!dados) return; let ctx=null; try{ ctx=cv.getContext('2d'); }catch(e){} if(!ctx) return;
   const bb=_satAutoBBox(g), bw=bb.x1-bb.x0+1, bh=bb.y1-bb.y0+1;
   const off=document.createElement('canvas'); off.width=bw; off.height=bh; const octx=off.getContext('2d'); if(!octx) return;
   const img=octx.createImageData(bw,bh), D=img.data, hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-  const rampa=SATAUTO_EVI_RAMPA.map(hex), corC=SATZ_CLASSE_CORES.map(hex);
-  const A=(amp>0)?amp:20;
-  const corV=v=>{ const t=Math.max(0,Math.min(1,(v+A)/(2*A)))*(rampa.length-1), i=Math.min(rampa.length-2,Math.floor(t)), f=t-i; return [0,1,2].map(c=>Math.round(rampa[i][c]*(1-f)+rampa[i+1][c]*f)); };
+  const esc=(amp&&typeof amp==='object')?amp:null;
+  const rampa=((esc&&esc.pal)||SATAUTO_EVI_RAMPA).map(hex), corC=SATZ_CLASSE_CORES.map(hex);
+  const A=(!esc&&amp>0)?amp:20;
+  const tDe=v=>esc?((esc.hi>esc.lo)?(v-esc.lo)/(esc.hi-esc.lo):0.5):(v+A)/(2*A);
+  const corV=v=>{ const t=Math.max(0,Math.min(1,tDe(v)))*(rampa.length-1), i=Math.min(rampa.length-2,Math.floor(t)), f=t-i; return [0,1,2].map(c=>Math.round(rampa[i][c]*(1-f)+rampa[i+1][c]*f)); };
   if(tipo!=='zonas') for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){ const i=(y+bb.y0)*g.w+(x+bb.x0), o=(y*bw+x)*4; if(!g.inside[i]) continue;
-    let c=null; if(tipo==='classes'){ const q=dados[i]; if(q>=0) c=corC[q]; } else { const v=dados[i]; c=isFinite(v)?corV(v):[200,202,196]; }
+    let c=null; if(tipo==='classes'){ const q=dados[i]; if(q>=0) c=corC[q]; } else { const v=dados[i]; c=isFinite(v)?corV(v):[200,202,196]; if(marcas&&marcas[i]) c=[24,170,230]; }
     if(!c) continue; D[o]=c[0]; D[o+1]=c[1]; D[o+2]=c[2]; D[o+3]=255; }
   octx.putImageData(img,0,0);
   ctx.clearRect(0,0,cv.width,cv.height); ctx.imageSmoothingEnabled=false; ctx.drawImage(off,0,0,cv.width,cv.height);
@@ -15416,6 +15719,7 @@ function _satAutoCartao(c, mw, mh){
 }
 function _satAutoRender(){
   const box=document.getElementById('satz-auto-res'); if(!box) return;
+  if(S.satZonasAuto._repintar&&S.satZonasAuto._repintar.dono==='auto') S.satZonasAuto._repintar=null;
   const an=S.satAuto.analise, r=S.satAuto.comb;
   // modal compacto (quase quadrado) até haver resultado; com mapa e ciclos, mais largo
   const cx=document.getElementById('satz-auto-caixa');
@@ -15431,14 +15735,15 @@ function _satAutoRender(){
   if(reg.safra){ modos.push(['safra','Média Safra',nS>0]); modos.push(['safrinha','Média '+reg.rot2,nF>0]); }
   modos.push(['estab',r.modo==='estab'?'Estabilidade':'Nível de vigor',!r.vazio]);
   if(S.satAuto.previa) modos.push(['zonas','Zonas (prévia)',true]);
+  if(S.satAuto.previa&&S.satAuto.carr&&S.satAuto.carrInfo) modos.push(['carreadores','Carreadores',true]);
   let modo=S.satAuto.modoMapa; if(!modos.some(m=>m[0]===modo&&m[2])) modo=S.satAuto.modoMapa='final';
   const ehClasse=(modo==='estab'||modo==='zonas'), rot=r.modo==='estab'?SATZ_ESTAB_ROTULOS:SATZ_NIVEL_ROTULOS;
   const [mw,mh]=_satAutoTamanho(an.g,640,440), [tw,th]=_satAutoTamanho(an.g,180,130);
   const legenda=ehClasse
     ? rot.map((nm,k)=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+SATZ_CLASSE_CORES[k]+';"></span>'+_smEsc(nm)+'</span>').join('')
-    : '<span style="display:flex;align-items:center;gap:6px;">Baixo −20%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>Alto +20%</span>';
+    : '<span id="satz-auto-leg" style="display:flex;"></span>';
   const legMapa={ final:'Média final · '+r.n+' ciclo'+(r.n===1?'':'s'), safra:'Média Safra · '+nS+' ciclo'+(nS===1?'':'s'), safrinha:'Média '+reg.rot2+' · '+nF+' ciclo'+(nF===1?'':'s'),
-    estab:(r.modo==='estab'?'Estabilidade · ':'Nível de vigor · ')+r.n+' ciclo'+(r.n===1?'':'s'), zonas:'Prévia · '+(S.satAuto.previa?S.satAuto.previa.features.length:0)+' zonas' }[modo];
+    estab:(r.modo==='estab'?'Estabilidade · ':'Nível de vigor · ')+r.n+' ciclo'+(r.n===1?'':'s'), zonas:'Prévia · '+(S.satAuto.previa?S.satAuto.previa.features.length:0)+' zonas', carreadores:'Carreadores detectados (azul) e limites' }[modo];
   let h='<div style="display:flex;flex-wrap:wrap;gap:14px;">';
   h+='<div style="flex:3 1 460px;min-width:0;background:#2f322c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">';
   h+='<div style="display:flex;gap:3px;flex-wrap:wrap;background:rgba(20,22,17,.6);border-radius:9px;padding:3px;align-self:flex-start;">';
@@ -15446,6 +15751,7 @@ function _satAutoRender(){
   h+='</div>';
   h+='<canvas id="satz-auto-mapa" width="'+mw+'" height="'+mh+'" role="img" aria-label="'+_smEsc(legMapa)+'" style="width:100%;max-width:'+mw+'px;height:auto;align-self:center;"></canvas>';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#e9ebe4;font-size:10.5px;"><span style="display:flex;gap:9px;flex-wrap:wrap;">'+legenda+'</span><b>'+_smEsc(legMapa)+'</b></div>';
+  if(!ehClasse) h+=_satzSliderHTML('satz-auto-sat');
   h+='</div>';
   // painel de estabilidade
   const gv=r.concMedia, temG=isFinite(gv), gp=temG?Math.max(3,Math.min(97,Math.round(gv*100))):0, gcor=!temG?'#b9bdb2':(gv>=0.5?'#6cb32d':(gv>=0.3?'#f6990d':'#b04434'));
@@ -15499,8 +15805,16 @@ function _satAutoRender(){
     if(!r.Md) r.Md=_satAutoPreencherValores(r.M,an.g);
     if(modo==='safra'&&r.MS&&!r.MSd) r.MSd=_satAutoPreencherValores(r.MS,an.g);
     if(modo==='safrinha'&&r.MF&&!r.MFd) r.MFd=_satAutoPreencherValores(r.MF,an.g);
-    const dados=ehClasse?r.cls:({ final:r.Md, safra:r.MSd, safrinha:r.MFd })[modo];
-    _satAutoPintar(document.getElementById('satz-auto-mapa'), an.g, modo==='zonas'?'zonas':(ehClasse?'classes':'valores'), dados, modo==='zonas'?S.satAuto.previa:null);
+    const dados=ehClasse?r.cls:({ final:r.Md, safra:r.MSd, safrinha:r.MFd, carreadores:r.Md })[modo], cvG=document.getElementById('satz-auto-mapa');
+    if(ehClasse) _satAutoPintar(cvG, an.g, modo==='zonas'?'zonas':'classes', dados, modo==='zonas'?S.satAuto.previa:null);
+    else{
+      const pintar=()=>{
+        const e=_satzEscalaPct(dados, an.g); S.satZonasAuto._escalaModal=e;
+        _satAutoPintar(cvG, an.g, 'valores', dados, modo==='carreadores'?S.satAuto.previa:null, e, modo==='carreadores'?S.satAuto.carr:null);
+        const lg=document.getElementById('satz-auto-leg'); if(lg) lg.innerHTML=_satzLegendaEscala(e);
+      };
+      pintar(); pintar.dono='auto'; S.satZonasAuto._repintar=pintar;
+    }
   }
   an.ciclos.forEach(c=>{ if(c.emCurso||!(c.prep&&c.prep.ok)) return; if(!c.prep.Pd) c.prep.Pd=_satAutoPreencherValores(c.prep.P,an.g); _satAutoPintar(document.getElementById('satz-auto-mini-'+c.id), an.g, 'valores', c.prep.Pd, null); });
 }
@@ -15508,15 +15822,16 @@ function _satAutoRender(){
 function _satAutoRenderImagem(box,an,r){
   const num=v=>isFinite(v)?v.toFixed(2).replace('.',','):'–';
   const pct=v=>isFinite(v)?((v>=0.5?'+':(v<=-0.5?'−':''))+Math.abs(Math.round(v))+'%'):'–';
-  const modos=[['final','Imagem (% da mediana)',true],['estab','Classes de vigor',true]];
-  if(S.satAuto.previa) modos.push(['zonas','Zonas (prévia)',true]);
+  const modos=[['final','Imagem',true],['estab','Classes de vigor',true]];
+  if(S.satAuto.previa){ modos.push(['limites','Limites sobre a imagem',true]); modos.push(['zonas','Zonas (prévia)',true]); if(S.satAuto.carr&&S.satAuto.carrInfo) modos.push(['carreadores','Carreadores',true]); }
   let modo=S.satAuto.modoMapa; if(!modos.some(m=>m[0]===modo)) modo=S.satAuto.modoMapa='final';
-  const ehClasse=(modo==='estab'||modo==='zonas');
+  const ehClasse=(modo==='estab'||modo==='zonas'), vals=an.valsMapa||Array.from(an.g.values).filter(v=>isFinite(v));
+  const esc=_satzEscalaImagem(vals, an.indice);
   const [mw,mh]=_satAutoTamanho(an.g,640,440);
   const legenda=ehClasse
     ? r.classes.map(c=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+c.cor+';"></span>'+_smEsc(c.nome)+'</span>').join('')
-    : '<span style="display:flex;align-items:center;gap:6px;">Baixo −'+(r.amp||20)+'%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>Alto +'+(r.amp||20)+'%</span>';
-  const legMapa={ final:'Imagem selecionada · % da mediana', estab:r.k+(r.k===1?' classe':' classes')+' de vigor', zonas:'Prévia · '+(S.satAuto.previa?S.satAuto.previa.features.length:0)+' zonas' }[modo];
+    : '<span id="satz-auto-leg" style="display:flex;">'+_satzLegendaEscala(esc)+'</span>';
+  const legMapa={ final:'Imagem escolhida · como no mapa', estab:r.k+(r.k===1?' classe':' classes')+' de vigor', limites:'Limites das zonas sobre a imagem', zonas:'Prévia · '+(S.satAuto.previa?S.satAuto.previa.features.length:0)+' zonas', carreadores:'Carreadores detectados (azul) e limites' }[modo];
   let h='<div style="display:flex;flex-wrap:wrap;gap:14px;">';
   h+='<div style="flex:3 1 460px;min-width:0;background:#2f322c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">';
   h+='<div style="display:flex;gap:3px;flex-wrap:wrap;background:rgba(20,22,17,.6);border-radius:9px;padding:3px;align-self:flex-start;">';
@@ -15524,6 +15839,7 @@ function _satAutoRenderImagem(box,an,r){
   h+='</div>';
   h+='<canvas id="satz-auto-mapa" width="'+mw+'" height="'+mh+'" role="img" aria-label="'+_smEsc(legMapa)+'" style="width:100%;max-width:'+mw+'px;height:auto;align-self:center;"></canvas>';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#e9ebe4;font-size:10.5px;"><span style="display:flex;gap:9px;flex-wrap:wrap;">'+legenda+'</span><b>'+_smEsc(legMapa)+'</b></div>';
+  if(!ehClasse) h+=_satzSliderHTML('satz-auto-sat');
   h+='</div>';
   h+='<div style="flex:2 1 300px;min-width:0;border:1px solid var(--border);border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:11px;">';
   h+='<div style="font-size:14px;font-weight:700;">Variabilidade espacial</div>';
@@ -15536,11 +15852,17 @@ function _satAutoRenderImagem(box,an,r){
   h+='<div><div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;font-size:10px;color:var(--muted);padding-bottom:5px;border-bottom:1px solid var(--border);"><span>Classe</span><span style="text-align:right;">Área (ha)</span><span style="text-align:right;">Vigor</span></div>';
   r.classes.forEach(c=>{ h+='<div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid #eef0ea;"><span style="display:flex;align-items:center;gap:7px;font-weight:700;"><span style="width:11px;height:11px;border-radius:3px;background:'+c.cor+';flex:none;"></span>'+_smEsc(c.nome)+'</span><span style="text-align:right;">'+c.ha.toFixed(1).replace('.',',')+'</span><span style="text-align:right;font-weight:700;">'+pct(c.vigor)+'</span></div>'; });
   h+='</div>';
-  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = média da classe em relação à mediana do talhão. Variação da imagem (CV): '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'% · desvio-padrão do IV '+(isFinite(r.sdIV)?r.sdIV.toFixed(3).replace('.',','):'–')+'. Imagem: '+an.nomeImg+(an.nMedio!=null?' · N médio '+an.nMedio.toFixed(1).replace('.',','):'')+(an.nCenas!=null?' · '+an.nCenas+(an.nCenas===1?' cena':' cenas'):'')+'.')+'</div>';
+  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = média da classe em relação à mediana do talhão. A imagem é a mesma do mapa (mesma escala e saturação); as classes são calculadas em segundo plano, em % da mediana e sem a faixa de borda. Variação da imagem (CV): '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'% · desvio-padrão do IV '+(isFinite(r.sdIV)?r.sdIV.toFixed(3).replace('.',','):'–')+'. Imagem: '+an.nomeImg+(an.nMedio!=null?' · N médio '+an.nMedio.toFixed(1).replace('.',','):'')+(an.nCenas!=null?' · '+an.nCenas+(an.nCenas===1?' cena':' cenas'):'')+'.')+'</div>';
   h+='</div></div>';
   box.innerHTML=h;
-  if(!r.Md) r.Md=_satAutoPreencherValores(r.M,an.g);
-  _satAutoPintar(document.getElementById('satz-auto-mapa'), an.g, modo==='zonas'?'zonas':(ehClasse?'classes':'valores'), ehClasse?r.cls:r.Md, modo==='zonas'?S.satAuto.previa:null, r.amp||20);
+  const cv=document.getElementById('satz-auto-mapa');
+  if(ehClasse){ _satAutoPintar(cv, an.g, modo==='zonas'?'zonas':'classes', r.cls, modo==='zonas'?S.satAuto.previa:null); return; }
+  const pintar=()=>{
+    const e=_satzEscalaImagem(vals, an.indice); S.satZonasAuto._escalaModal=e;
+    _satAutoPintar(cv, an.g, 'valores', an.g.values, (modo==='limites'||modo==='carreadores')?S.satAuto.previa:null, e, modo==='carreadores'?S.satAuto.carr:null);
+    const lg=document.getElementById('satz-auto-leg'); if(lg) lg.innerHTML=_satzLegendaEscala(e);
+  };
+  pintar(); pintar.dono='auto'; S.satZonasAuto._repintar=pintar;
 }
 // 5) prévia das zonas a partir das manchas
 async function _satAutoGerarPrevia(){
@@ -15561,13 +15883,18 @@ async function _satAutoGerarPrevia(){
     const classes=new Int8Array(r.cls), values=new Float32Array(n), Md=r.Md||(r.Md=_satAutoPreencherValores(r.M,g));
     for(let i=0;i<n;i++) values[i]=isFinite(Md[i])?Md[i]:0;
     const inside=new Uint8Array(g.inside), weights=new Float32Array(g.weights);
+    // carreadores: o motor procura na imagem bruta (sem a suavização das classes)
+    const carrOn=_satzCarrLigado(); let bruto=null, leitB=null;
+    if(carrOn){ const bv=new Float32Array(n); let sb=0,cb=0; for(let i=0;i<n;i++){ const vv=g.values[i]; if(g.inside[i]&&isFinite(vv)){ bv[i]=vv; sb+=vv; cb++; } else bv[i]=NaN; }
+      bruto=_satAutoPreencherValores(bv,g); for(let i=0;i<n;i++) if(!isFinite(bruto[i])) bruto[i]=cb?sb/cb:0; leitB=new Uint8Array(an.leit||g.inside); }
     worker=_satZonasAutoCriarWorker(); S.satZonasAuto.worker=worker;
     const result=await new Promise((resolve,reject)=>{
       S.satZonasAuto._abortar=()=>reject(erroCancelado());
       worker.onmessage=e=>{ const m=e.data||{}; if(m.type==='progress'){ if(st) st.textContent=m.stage+' '+m.p+'%'; } else if(m.type==='error') reject(new Error(m.message||'Falha no motor de zonas.')); else resolve(m); };
       worker.onerror=e=>reject(new Error(e.message||'Falha no motor de zonas.'));
       worker.postMessage({ modo:'manchas', w:g.w, h:g.h, inside:inside.buffer, weights:weights.buffer, classes:classes.buffer, values:values.buffer, xmin:g.xmin, ymax:g.ymax, px:g.px, py:g.py,
-        minCells:areaMin*insideW/areaHa, abertura:Math.max(0,Math.floor(15/cellM)), nClasses:(r.modo==='vigor'?r.k:(r.modo==='estab'?4:3)), boundarySmooth:2, labelSmooth:2 },[inside.buffer,weights.buffer,classes.buffer,values.buffer]);
+        minCells:areaMin*insideW/areaHa, abertura:Math.max(0,Math.floor(15/cellM)), nClasses:(r.modo==='vigor'?r.k:(r.modo==='estab'?4:3)), boundarySmooth:2, labelSmooth:2,
+        carreadores:carrOn, bruto:bruto?bruto.buffer:null, leit:leitB?leitB.buffer:null },[inside.buffer,weights.buffer,classes.buffer,values.buffer].concat(bruto?[bruto.buffer,leitB.buffer]:[]));
     });
     if(cancelado()) throw erroCancelado();
     _satZonasAutoEncerrarWorker();
@@ -15588,9 +15915,11 @@ async function _satAutoGerarPrevia(){
     S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · '+rotDe(f.properties.classe))}).addTo(S.map);
     try{ S.satZonasAuto.preview.bringToFront(); }catch(e){}
     S.satAuto.previa=gj; S.satAuto.modoMapa='zonas';
+    S.satAuto.carr=result.carr?new Uint8Array(result.carr):null; S.satAuto.carrInfo=(result.metrics&&result.metrics.carreadores)||null; S.satAuto.carrPedido=carrOn;
+    if(estudo) estudo.carreadores=S.satAuto.carrInfo?{ trechos:S.satAuto.carrInfo.trechos, km:S.satAuto.carrInfo.km }:(carrOn?{ trechos:0 }:null);
     const areas=feats.map(f=>f.properties.area_ha);
     const met=document.getElementById('satz-auto-metricas');
-    if(met){ met.innerHTML='<b>'+feats.length+' zonas</b> a partir das manchas · área mínima '+String(areaMin).replace('.',',')+' ha<br>'+numeros.map(num=>_smEsc(rotDe(num))+': '+feats.filter(f=>f.properties.classe===num).length).join(' · ')+'<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+(areas.reduce((s,x)=>s+x,0)/areas.length).toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha'; met.style.display='block'; }
+    if(met){ met.innerHTML='<b>'+feats.length+' zonas</b> a partir das manchas · área mínima '+String(areaMin).replace('.',',')+' ha<br>'+numeros.map(num=>_smEsc(rotDe(num))+': '+feats.filter(f=>f.properties.classe===num).length).join(' · ')+'<br>Área mín. '+Math.min(...areas).toFixed(2)+' ha · média '+(areas.reduce((s,x)=>s+x,0)/areas.length).toFixed(2)+' ha · máx. '+Math.max(...areas).toFixed(2)+' ha<br>'+_smEsc(_satzCarrTexto(S.satAuto.carrInfo,carrOn)); met.style.display='block'; }
     _satAutoRender();
     if(st) st.textContent='Prévia pronta. Confira as zonas no mapa acima e no mapa do talhão antes de aceitar.';
     const ac=document.getElementById('satz-auto-aceitar'); if(ac) ac.style.display='';
@@ -15637,6 +15966,7 @@ async function _satAutoGerarPrevia(){
           <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:4px;"><span>FIDELIDADE AO IV</span><strong id="satz-auto-fid-val" style="color:var(--accent2);">70%</strong></div>
           <input id="satz-auto-fid" type="range" min="30" max="100" step="5" value="70" oninput="document.getElementById('satz-auto-fid-val').textContent=this.value+'%'">
         </div>
+        <div id="satz-auto-carr-row"><label style="display:flex;align-items:flex-start;gap:8px;font-size:11.5px;color:var(--ink);cursor:pointer;line-height:1.4;"><input type="checkbox" id="satz-auto-carr" checked onchange="satzCarrMudou()" style="margin-top:2px;accent-color:#6cb32d;flex:none;"><span><b>Dividir as zonas nos carreadores</b><br><span style="color:var(--muted);font-size:10.5px;">Detecta as faixas finas de IV baixo que atravessam o talhão (carreadores) e passa as divisas das zonas por cima delas.</span></span></label></div>
         <div id="satz-prev-res" style="display:none;flex-direction:column;gap:14px;"></div>
         <div id="satz-auto-auto" style="display:none;flex-direction:column;gap:14px;">
           <div><label for="satz-auto-base" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">BASE DA ANÁLISE</label><select id="satz-auto-base" onchange="satAutoBaseMudou()"><option value="safras">Safras separadas (estabilidade)</option><option value="imagem">Imagem selecionada (variabilidade espacial)</option></select></div>
