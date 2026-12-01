@@ -9103,6 +9103,16 @@ const SATZ_VIGOR_NUMEROS={1:[2],2:[1,3],3:[1,2,3],4:[1,2,3,4],5:[1,2,3,4,5]};
 const SATZ_VIGOR_ROT={1:{2:'Talhão uniforme'},2:{1:'Alto vigor',3:'Baixo vigor'},3:{1:'Alto vigor',2:'Médio vigor',3:'Baixo vigor'},4:{1:'Alto vigor',2:'Médio-alto',3:'Médio-baixo',4:'Baixo vigor'},5:{1:'Muito alto',2:'Alto vigor',3:'Médio vigor',4:'Baixo vigor',5:'Muito baixo'}};
 const SATZ_VIGOR_SIGLA={1:{2:'Uniforme'},2:{1:'Alto',3:'Baixo'},3:{1:'Alto',2:'Médio',3:'Baixo'},4:{1:'Alto',2:'Méd-alto',3:'Méd-baixo',4:'Baixo'},5:{1:'M. alto',2:'Alto',3:'Médio',4:'Baixo',5:'M. baixo'}};
 function _satzRotuloVigor(k,classe){ const t=SATZ_VIGOR_ROT[k]; return (t&&t[classe])||('Classe '+classe); }
+// Modos "Tamanho médio" e "Número de zonas": a classe gravada vai de 1 (menor IV)
+// a K (maior IV). Na tela ela aparece como nível de vigor, com as mesmas cores do
+// Automático (azul = maior vigor … amarelo/laranja/vermelho = menor). O número
+// gravado não muda; sem K conhecido, continua aparecendo como "C1", "C2"…
+function _satzSlotAntigo(classe,K){ const m=SATZ_VIGOR_NUMEROS[K], c=+classe; return (m&&Number.isInteger(c)&&c>=1&&c<=K)?m[K-c]:0; }
+function _satzCorItem(it){
+  if(!it||!it.classe) return null;
+  if(!_satzClasseTipo(it)){ const sl=_satzSlotAntigo(it.classe,+it.classeK); if(sl) return SATZ_CLASSE_CORES[sl-1]; }
+  return _satzCorClasse(it.classe);
+}
 function _satzClasseTipo(it){ const s=String((it&&it.classeIdx)||''); return /^Estab/i.test(s)?'estab':(/^N[íi]vel/i.test(s)?'nivel':(/^Vigor/i.test(s)?'vigor':'')); }
 function _satzClasseRotulo(it){
   if(!it || !it.classe) return '';
@@ -9110,6 +9120,8 @@ function _satzClasseRotulo(it){
   if(t==='estab') return (SATZ_ESTAB_ROTULOS[it.classe-1]||('Classe '+it.classe))+' · '+it.classeIdx+' (Automático)';
   if(t==='nivel') return (SATZ_NIVEL_ROTULOS[it.classe-1]||('Classe '+it.classe))+' · '+it.classeIdx+' (Automático, sem estabilidade)';
   if(t==='vigor') return _satzRotuloVigor(it.classeK,it.classe)+' · '+it.classeIdx+' (Automático, imagem selecionada)';
+  const sl=_satzSlotAntigo(it.classe,+it.classeK);
+  if(sl) return _satzRotuloVigor(+it.classeK,sl)+(it.classeIdx?(' · '+it.classeIdx):'')+' (classe '+it.classe+' de '+it.classeK+', 1 = menor vigor)';
   return 'Classe '+it.classe+(it.classeK?(' de '+it.classeK):'')+(it.classeIdx?(' · '+it.classeIdx):'')+' (1 = menor vigor)';
 }
 function _satzClasseSigla(it){
@@ -9117,6 +9129,8 @@ function _satzClasseSigla(it){
   if(t==='estab') return ['Alta','Média','Baixa','Instável'][it.classe-1]||('C'+(+it.classe));
   if(t==='nivel') return ['Alto','Médio','Baixo'][it.classe-1]||('C'+(+it.classe));
   if(t==='vigor'){ const m=SATZ_VIGOR_SIGLA[it.classeK]; return (m&&m[it.classe])||('C'+(+it.classe)); }
+  const sl=_satzSlotAntigo(it.classe,+it.classeK);
+  if(sl){ const m=SATZ_VIGOR_SIGLA[+it.classeK]; if(m&&m[sl]) return m[sl]; }
   return 'C'+(+it.classe);
 }
 // caminho (dentro do bucket "arquivos") do geojson das zonas oficiais atuais
@@ -9146,7 +9160,7 @@ function _satzAplicarClassesSalvas(itens){
     const c=cache.zonas[String(it.nome)];
     if(!c) return;
     _satzClasseCopiar(c, it);
-    it.cor=_satzCorClasse(it.classe);
+    it.cor=_satzCorItem(it);
     try{ it.layer.setStyle && it.layer.setStyle({ color:it.cor, weight:2, fillColor:it.cor, fillOpacity:0.28 }); }catch(e){}
     n++;
   });
@@ -9745,7 +9759,7 @@ function _satZonasAoCriar(e){
           for(let p=1; p<pecas.length; p++){
             S.satZonas.seq++;
             // peça de zona com classe de vigor herda a classe (e a cor dela)
-            const corExtra = it.classe ? _satzCorClasse(it.classe) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
+            const corExtra = it.classe ? _satzCorItem(it) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
             const extraLayer = L.geoJSON(pecas[p]).getLayers()[0];
             extraLayer.setStyle && extraLayer.setStyle({ color:corExtra, weight:2, fillColor:corExtra, fillOpacity:0.28 });
             S.satZonas.grupo.addLayer(extraLayer);
@@ -10087,7 +10101,7 @@ function renderSatzLista(){
     return '<div class="satz-item'+(editando?' editando':'')+(selecionada?' selecionada':'')+'"'+estiloDup+tituloDup+' onclick="_satZonasCliqueNaLista(event,\''+it.id+'\')">'+
       '<span class="satz-cor" style="background:'+it.cor+'"></span>'+
       (it.semId ? '<span style="flex:1;font-size:11px;color:var(--muted);font-weight:700">Zona sem ID</span>' : '<input type="text" value="'+it.nome.replace(/"/g,'&quot;')+'" onclick="event.stopPropagation()" onchange="satZonasRenomear(\''+it.id+'\',this.value)">')+
-      (it.classe ? '<span title="'+_smEsc(_satzClasseRotulo(it))+'" style="flex-shrink:0;font-size:10px;font-weight:700;border-radius:6px;padding:1px 5px;background:'+_satzCorClasse(it.classe)+';color:'+(_satzCorClasse(it.classe)==='#f2cf3a'?'#24271f':'#fff')+';">'+_smEsc(_satzClasseSigla(it))+'</span>' : '')+
+      (it.classe ? '<span title="'+_smEsc(_satzClasseRotulo(it))+'" style="flex-shrink:0;font-size:10px;font-weight:700;border-radius:6px;padding:1px 5px;background:'+_satzCorItem(it)+';color:'+(_satzCorItem(it)==='#f2cf3a'?'#24271f':'#fff')+';">'+_smEsc(_satzClasseSigla(it))+'</span>' : '')+
       (duplicada ? '<span style="color:#e0392b;font-size:13px;" title="Nome duplicado">⚠️</span>' : '')+
       '<span class="satz-area">'+ha.toFixed(2)+' ha</span>'+
       '<span class="satz-icone'+(editando?' editando':'')+'" onclick="event.stopPropagation();satZonasEditarToggle(\''+it.id+'\')" title="'+(editando?'Concluir edição desta zona':'Arrastar vértices desta zona')+'">'+(editando?'✓':'✎')+'</span>'+
@@ -10240,7 +10254,7 @@ function _satZonasAplicarCorte(linhaLayer){
         S.satZonas.grupo.addLayer(novaLayer);
         S.satZonas.seq++;
         // zona com classe de vigor: as peças herdam a classe (e a cor dela)
-        const cor=it.classe ? _satzCorClasse(it.classe) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
+        const cor=it.classe ? _satzCorItem(it) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
         novaLayer.setStyle && novaLayer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
         // a "zona sem ID" (perímetro carregado como zona) não tem nome: as peças ganham número
         const nome = (i===0 && !it.semId && it.nome) ? it.nome : _satZonasProximoNumero();
@@ -13461,6 +13475,7 @@ function satZonasAutoAtualizarModo(){
   const pa=document.getElementById('satz-auto-auto'); if(pa) pa.style.display=auto?'flex':'none';
   const cx=document.getElementById('satz-auto-caixa'); if(cx) cx.style.width=auto?'min(640px,94vw)':'min(520px,96vw)';
   const f=document.getElementById('satz-auto-fonte'); if(f) f.textContent=auto?'Automático · uma imagem por ciclo, sem usar a imagem selecionada':_satZonasAutoNomeCaptura(S.sat.capturas[S.sat.atual]);
+  _satzPreviaRender();
   if(auto){ _satAutoPrepararPainel(); return; }
   const semImg=_satZonasAutoSemImagem();
   const g=document.getElementById('satz-auto-gerar'); if(g&&!S.satZonasAuto.rodando){ g.disabled=semImg; g.style.opacity=semImg?'.55':''; g.textContent=S.satZonasAuto.resultado?'Gerar novamente':'Gerar prévia'; }
@@ -13923,6 +13938,7 @@ function _satZonasAutoLimparPreview(){
   if(S.satZonasAuto.preview){ try{ S.map.removeLayer(S.satZonasAuto.preview); }catch(e){} S.satZonasAuto.preview=null; }
   S.satZonasAuto.resultado=null;
   if(S.satAuto){ S.satAuto.previa=null; if(S.satAuto.modoMapa==='zonas') S.satAuto.modoMapa='estab'; }
+  _satzPreviaRender();
 }
 // Fechar (×) sem aceitar descarta a prévia: ela não pode ficar no mapa sem o
 // modal (sem o botão "Aceitar" ela não teria uso e vazaria para outras abas).
@@ -14454,6 +14470,8 @@ async function satZonasAutoGerar(){
     if(cancelado())throw erroCancelado();
     const d=_satZonasAutoExtrair(gr,idx),areaHa=_satZonasAutoAreaHa();
     if(!(areaHa>0))throw new Error('Não consegui calcular a área do perímetro.');
+    // cópia só para o painel da prévia (os buffers de d vão para o motor)
+    const vis={w:d.w,h:d.h,inside:new Uint8Array(d.inside),valid:new Uint8Array(d.valid),values:new Float32Array(d.values),xmin:d.xmin,ymax:d.ymax,px:d.px,py:d.py};
     const modo=document.getElementById('satz-auto-modo').value,areaAlvo=Math.max(.2,+document.getElementById('satz-auto-area').value||5),num=Math.max(2,+document.getElementById('satz-auto-numero').value||6);
     const nAlvo=modo==='numero'?num:Math.max(2,Math.round(areaHa/areaAlvo));
     let insideW=0;for(let i=0;i<d.inside.length;i++)if(d.inside[i])insideW+=d.weights[i];const targetCells=Math.max(8,insideW/nAlvo);
@@ -14464,7 +14482,10 @@ async function satZonasAutoGerar(){
     _satZonasAutoEncerrarWorker();
     const feats=_satZonasAutoClip(result.features, areaHa/nAlvo);if(!feats.length)throw new Error('O processamento não produziu polígonos válidos.');
     const gj={type:'FeatureCollection',features:feats};S.satZonasAuto.resultado={geojson:gj,metrics:result.metrics,fonte:_satZonasAutoNomeCaptura(c),idx:_satRotuloIdx(idx)};
-    S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha · IV '+f.properties.iv_medio.toFixed(3))}).addTo(S.map);
+    const Kc=result.metrics&&result.metrics.classes, slot=cl=>_satzSlotAntigo(cl,Kc);
+    S.satZonasAuto.preview=L.geoJSON(gj,{style:f=>({color:'#24271f',weight:1.5,fillColor:_satzCorClasse(slot(f.properties.classe)||f.properties.classe),fillOpacity:.5}),onEachFeature:(f,l)=>l.bindTooltip('Zona '+f.properties.ZG+' · '+f.properties.area_ha.toFixed(2)+' ha'+(slot(f.properties.classe)?' · '+_satzRotuloVigor(Kc,slot(f.properties.classe)):'')+' · IV '+f.properties.iv_medio.toFixed(3))}).addTo(S.map);
+    try{ S.satZonasAuto.resultado.painel=_satzPreviaDados(vis,feats,Kc,{ modo, nAlvo, areaHa, alvoHa:modo==='numero'?areaHa/nAlvo:areaAlvo }); }catch(ePainel){ console.warn('[satZonasAuto] painel da prévia:',ePainel); }
+    S.satZonasAuto.previaModo='zonas'; _satzPreviaRender();
     try{S.satZonasAuto.preview.bringToFront();}catch(e){}
     const areas=feats.map(f=>f.properties.area_ha),meanA=areas.reduce((s,x)=>s+x,0)/areas.length,hom=feats.reduce((s,f)=>s+f.properties.iv_dp,0)/feats.length;
     const pior=Math.max(...feats.map(f=>f.properties.iv_dp));
@@ -14481,6 +14502,69 @@ async function satZonasAutoGerar(){
     if(btn&&!S.satZonasAuto.rodando){btn.disabled=false;btn.textContent=S.satZonasAuto.resultado?'Gerar novamente':'Gerar prévia';}
   }
 }
+// ── Prévia visual dos modos "Tamanho médio" e "Número de zonas" ─────────────
+// Mesmo layout do Automático: mapa do talhão (zonas, limites sobre a imagem ou
+// só a imagem) e um resumo por classe de vigor. Só exibição: a geometria e os
+// números das zonas não mudam.
+function _satAutoAmplitude(P,g){
+  const a=[]; for(let i=0;i<P.length;i++) if(g.inside[i]&&isFinite(P[i])) a.push(Math.abs(P[i]));
+  if(!a.length) return 20; a.sort((x,y)=>x-y);
+  return Math.max(2,Math.min(20,Math.ceil(a[Math.floor(0.98*(a.length-1))])));
+}
+function _satzPreviaDados(g, feats, K, pedido){
+  const n=g.w*g.h, vs=[];
+  for(let i=0;i<n;i++) if(g.inside[i]&&g.valid[i]&&isFinite(g.values[i])) vs.push(g.values[i]);
+  const med=_satAutoMediana(vs), P=new Float32Array(n).fill(NaN);
+  if(med>0) for(let i=0;i<n;i++) if(g.inside[i]&&g.valid[i]&&isFinite(g.values[i])) P[i]=100*(g.values[i]/med-1);
+  const Pd=_satAutoPreencherValores(P,g);
+  const sl=f=>_satzSlotAntigo(f.properties.classe,K);
+  const zonas={ type:'FeatureCollection', features:feats.map(f=>({ type:'Feature', geometry:f.geometry, properties:{ ZG:f.properties.ZG, classe:sl(f)||f.properties.classe } })) };
+  const classes=(SATZ_VIGOR_NUMEROS[K]||[]).map(num=>{
+    const fs=feats.filter(f=>sl(f)===num), ha=fs.reduce((s,f)=>s+(+f.properties.area_ha||0),0), iv=fs.reduce((s,f)=>s+(+f.properties.iv_medio||0)*(+f.properties.area_ha||0),0);
+    return { numero:num, nome:_satzRotuloVigor(K,num), cor:SATZ_CLASSE_CORES[num-1], zonas:fs.length, ha, vigor:(ha>0&&med>0)?100*(iv/ha/med-1):NaN };
+  });
+  return { g, Pd, amp:_satAutoAmplitude(Pd,g), zonas, K, classes, med, pedido, n:feats.length };
+}
+function satzPreviaModo(m){ S.satZonasAuto.previaModo=m; _satzPreviaRender(); }
+function _satzPreviaRender(){
+  const box=document.getElementById('satz-prev-res'); if(!box) return;
+  const modoDef=((document.getElementById('satz-auto-modo')||{}).value)||'area';
+  const r=S.satZonasAuto.resultado, p=r&&r.painel, cx=document.getElementById('satz-auto-caixa');
+  if(!p||modoDef==='auto'){
+    box.style.display='none'; box.innerHTML='';
+    if(cx&&modoDef!=='auto'&&!S.satZonasAuto.rodando) cx.style.width='min(520px,96vw)';   // gerando de novo: não encolhe no meio
+    return;
+  }
+  if(cx) cx.style.width='min(880px,94vw)';
+  box.style.display='flex';
+  const g=p.g, pct=v=>isFinite(v)?((v>=0.5?'+':(v<=-0.5?'−':''))+Math.abs(Math.round(v))+'%'):'–';
+  const modos=[['zonas','Zonas (prévia)'],['limites','Limites sobre a imagem'],['imagem','Imagem']];
+  let modo=S.satZonasAuto.previaModo; if(!modos.some(m=>m[0]===modo)) modo=S.satZonasAuto.previaModo='zonas';
+  const [mw,mh]=_satAutoTamanho(g,640,440), amp=p.amp||20;
+  const legenda=modo==='zonas'
+    ? p.classes.map(c=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+c.cor+';"></span>'+_smEsc(c.nome)+'</span>').join('')
+    : '<span style="display:flex;align-items:center;gap:6px;">−'+amp+'%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>+'+amp+'%</span>';
+  const legMapa={ zonas:'Prévia · '+p.n+' zonas', limites:'Limites das zonas · IV em % da mediana', imagem:'Imagem · IV em % da mediana' }[modo];
+  let h='<div style="display:flex;flex-wrap:wrap;gap:14px;">';
+  h+='<div style="flex:3 1 460px;min-width:0;background:#2f322c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">';
+  h+='<div style="display:flex;gap:3px;flex-wrap:wrap;background:rgba(20,22,17,.6);border-radius:9px;padding:3px;align-self:flex-start;">';
+  modos.forEach(m=>{ const at=m[0]===modo; h+='<button type="button" aria-pressed="'+at+'" onclick="satzPreviaModo(\''+m[0]+'\')" style="height:28px;padding:0 10px;border:0;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;background:'+(at?'#fbfcfa':'transparent')+';color:'+(at?'#2f322c':'#e9ebe4')+';">'+_smEsc(m[1])+'</button>'; });
+  h+='</div>';
+  h+='<canvas id="satz-prev-mapa" width="'+mw+'" height="'+mh+'" role="img" aria-label="'+_smEsc(legMapa)+'" style="width:100%;max-width:'+mw+'px;height:auto;align-self:center;"></canvas>';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#e9ebe4;font-size:10.5px;"><span style="display:flex;gap:9px;flex-wrap:wrap;">'+legenda+'</span><b>'+_smEsc(legMapa)+'</b></div>';
+  h+='</div>';
+  const ped=p.pedido||{}, pedTxt=ped.modo==='numero'?('Pedido: '+ped.nAlvo+' zonas'):('Pedido: zonas de '+String(+(ped.alvoHa||0).toFixed(2)).replace('.',',')+' ha em média');
+  h+='<div style="flex:2 1 300px;min-width:0;border:1px solid var(--border);border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:11px;">';
+  h+='<div style="font-size:14px;font-weight:700;">Prévia das zonas</div>';
+  h+='<div style="display:flex;align-items:baseline;gap:8px;"><span style="font-size:26px;font-weight:700;color:var(--accent);">'+p.n+'</span><span style="font-size:12px;color:var(--ink);">zonas · '+_smEsc(pedTxt)+'</span></div>';
+  h+='<div><div style="display:grid;grid-template-columns:minmax(0,1fr) 44px 62px 52px;font-size:10px;color:var(--muted);padding-bottom:5px;border-bottom:1px solid var(--border);"><span>Classe</span><span style="text-align:right;">Zonas</span><span style="text-align:right;">Área (ha)</span><span style="text-align:right;">Vigor</span></div>';
+  p.classes.forEach(c=>{ h+='<div style="display:grid;grid-template-columns:minmax(0,1fr) 44px 62px 52px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid #eef0ea;"><span style="display:flex;align-items:center;gap:7px;font-weight:700;"><span style="width:11px;height:11px;border-radius:3px;background:'+c.cor+';flex:none;"></span>'+_smEsc(c.nome)+'</span><span style="text-align:right;">'+c.zonas+'</span><span style="text-align:right;">'+c.ha.toFixed(1).replace('.',',')+'</span><span style="text-align:right;font-weight:700;">'+pct(c.vigor)+'</span></div>'; });
+  h+='</div>';
+  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = IV médio das zonas da classe em relação à mediana do talhão. '+p.K+' classes de vigor separadas pelos dados (o tamanho das zonas segue o pedido). Para refazer, ajuste os campos acima e clique em “Gerar novamente”.')+'</div>';
+  h+='</div></div>';
+  box.innerHTML=h;
+  _satAutoPintar(document.getElementById('satz-prev-mapa'), g, modo==='zonas'?'zonas':'valores', p.Pd, modo==='imagem'?null:p.zonas, amp);
+}
 function satZonasAutoAceitar(){
   const r=S.satZonasAuto.resultado;if(!r||!r.geojson||!r.geojson.features.length)return;
   if(!S.satZonas.ativo)satZonasIniciar();
@@ -14489,7 +14573,7 @@ function satZonasAutoAceitar(){
   const k=(r.metrics&&r.metrics.classes)||null;
   const snap=r.geojson.features.map((f,i)=>{
     const cl=(f.properties&&f.properties.classe)||null;
-    const s={nome:String(i+1),cor:cl?_satzCorClasse(cl):SATZ_CORES[i%SATZ_CORES.length],geometry:f.geometry};
+    const s={nome:String(i+1),cor:cl?_satzCorItem({classe:cl,classeK:r.classeK||k,classeIdx:r.classeIdx||r.idx||null}):SATZ_CORES[i%SATZ_CORES.length],geometry:f.geometry};
     if(cl){ s.classe=cl; s.classeK=r.classeK||k; s.classeIdx=r.classeIdx||r.idx||null; }
     return s;
   });
@@ -14926,8 +15010,11 @@ function _satAutoCombinar(an){
 // ── Base "imagem selecionada": variabilidade espacial de uma imagem ──────────
 // A imagem (de preferência uma Média de Safras) vira % da mediana do talhão,
 // sem a faixa de borda e suavizada. Um agrupamento fuzzy (FCM) testa de 2 a 5
-// classes e o número sai do FPI + NCE (com teto pela variação da imagem e, em
-// empate técnico, o menor número). Variação < 3%: talhão uniforme, uma classe.
+// classes e o número sai do FPI + NCE (em empate técnico, o menor número). A
+// variação é medida em relação ao próprio talhão, como no modo "Tamanho médio":
+// diferenças pequenas também viram classes. Mesmas réguas daquele modo: imagem
+// praticamente homogênea (desvio-padrão do IV < 0,008) → uma zona só; teto de
+// classes pelo desvio-padrão do IV (< 0,035 → 3; < 0,065 → 4; senão 5).
 function _satAutoFcm(v,k){
   const n=v.length, s=Float64Array.from(v).sort(), q=p=>s[Math.min(n-1,Math.floor(p*n))];
   const c=[]; for(let z=0;z<k;z++) c.push(q((z+.5)/k));
@@ -14947,10 +15034,16 @@ function _satAutoClassesImagem(an){
   const vs=[]; for(let i=0;i<n;i++) if(an.leit[i]&&isFinite(P[i])) vs.push(P[i]);
   const sd=_satAutoDesvioAparado(vs); r.cvCiclos=sd;
   const amv=[]; for(let k=0;k<am.length;k++){ const v=P[am[k]]; if(isFinite(v)) amv.push(v); }
+  // desvio-padrão do IV bruto na área lida (a mesma medida do modo por tamanho)
+  let sB=0,s2B=0,nB=0; for(let i=0;i<n;i++) if(an.leit[i]&&g.valid[i]&&isFinite(g.values[i])){ const v=g.values[i]; sB+=v; s2B+=v*v; nB++; }
+  const sdIV=nB?Math.sqrt(Math.max(0,s2B/nB-(sB/nB)*(sB/nB))):0; r.sdIV=sdIV;
+  // coerência: quanto da variação sobrevive à suavização (manchas sobrevivem,
+  // pixel solto não). Calibrado: ruído puro ≈ 0,4; manchas sutis ≈ 0,7; nítidas > 0,9.
+  r.coerencia=(sdIV>0&&nB&&sB>0&&isFinite(sd))?sd/(100*sdIV/(sB/nB)):NaN;
   let esc=null; r.testes=[];
-  if(sd>=3&&amv.length>=50){
-    const maxK=sd<5?3:(sd<9?4:5);
-    for(let k=2;k<=maxK;k++){ const f=_satAutoFcm(amv,k); let gap=Infinity; for(let j=1;j<f.c.length;j++) gap=Math.min(gap,f.c[j]-f.c[j-1]); f.gapOk=gap>=3; r.testes.push(f); }
+  if(sdIV>=0.008&&amv.length>=50){
+    const maxK=sdIV<0.035?3:(sdIV<0.065?4:5);
+    for(let k=2;k<=maxK;k++){ const f=_satAutoFcm(amv,k); let gap=Infinity; for(let j=1;j<f.c.length;j++) gap=Math.min(gap,f.c[j]-f.c[j-1]); f.gapOk=gap>1e-6; r.testes.push(f); }
     const val=r.testes.filter(f=>f.gapOk);
     if(val.length){ const best=val.reduce((a,b)=>b.s<a.s?b:a); esc=val.filter(f=>f.s<=best.s+0.05).sort((a,b)=>a.k-b.k)[0]; }
   }
@@ -14965,14 +15058,27 @@ function _satAutoClassesImagem(an){
   const Wc={}, sv={}, cv={}; let Wtot=0;
   for(let i=0;i<n;i++){ if(!g.inside[i]||cls[i]<0) continue; const q=cls[i], wi=g.weights[i]; Wc[q]=(Wc[q]||0)+wi; Wtot+=wi; const v=P[i]; if(an.leit[i]&&isFinite(v)){ sv[q]=(sv[q]||0)+v; cv[q]=(cv[q]||0)+1; } }
   r.classes=numeros.map(num=>({ numero:num, nome:_satzRotuloVigor(r.k,num), cor:SATZ_CLASSE_CORES[num-1], ha:Wtot?an.areaHa*(Wc[num-1]||0)/Wtot:0, vigor:cv[num-1]?sv[num-1]/cv[num-1]:NaN }));
-  if(r.k===1) r.alerta='Talhão uniforme nesta imagem: a variação fica abaixo de 3% (CV '+(isFinite(sd)?sd.toFixed(1).replace('.',','):'–')+'%). Sai uma zona só.';
+  r.amp=_satAutoAmplitude(_satAutoPreencherValores(P,g),g);
+  if(r.k===1) r.alerta='Imagem praticamente homogênea: o desvio-padrão do IV ('+sdIV.toFixed(3).replace('.',',')+') fica abaixo de 0,008, o mesmo limite do modo por tamanho de zona. Sai uma zona só.';
   const avisos=['Estabilidade entre safras não verificada: as zonas mostram a variabilidade desta imagem.'];
+  const vgs=r.classes.map(c=>c.vigor).filter(v=>isFinite(v));
+  if(r.k>1&&isFinite(r.coerencia)&&r.coerencia<0.6) avisos.push('Padrão fraco: boa parte da variação desta imagem é de pixels soltos, não de manchas contínuas (coerência '+r.coerencia.toFixed(2).replace('.',',')+'). As zonas podem ser ruído; confira no campo antes de usar.');
+  if(r.k>1&&vgs.length>1&&Math.max(...vgs)-Math.min(...vgs)<6) avisos.push('Diferença pequena entre as classes (de '+(Math.min(...vgs)<0?'−':'+')+Math.abs(Math.round(Math.min(...vgs)))+'% a +'+Math.max(0,Math.round(Math.max(...vgs)))+'% da mediana): o padrão é sutil, confira no campo.');
   if(!an.media) avisos.push('Imagem de uma data só: reflete aquele momento (nuvem, cultura do ano). A Média de Safras é mais confiável.');
+  else if(an.nCenas===1) avisos.push('Média feita com uma cena só: na prática é a imagem de uma data e reflete aquele momento (nuvem, cultura do ano). Uma Média de Safras com várias cenas é mais confiável.');
   else if(an.nMedio!=null&&an.nMedio<5) avisos.push('Média com poucas observações por pixel (N médio '+an.nMedio.toFixed(1).replace('.',',')+'): confiança baixa.');
-  r.aviso=avisos.join(' ');
+  else if(an.nMedio==null&&an.nCenas!=null&&an.nCenas<5) avisos.push('Média com poucas cenas ('+an.nCenas+'): confiança baixa.');
+  r.aviso=avisos.join('\n');
   return r;
 }
 function _satAutoBase(){ return ((document.getElementById('satz-auto-base')||{}).value)==='imagem'?'imagem':'safras'; }
+// nº de cenas de uma média (o mesmo jeito de contar do rótulo da média)
+function _satAutoNCenas(m){
+  if(!m) return null;
+  const l=_smLista(m,['cenas_usadas','usadas','cenas','scenes','cenas_utilizadas','imagens']);
+  const n=(l?l.length:null)||_smContagem(m,['n_cenas','total_cenas','qtd_cenas','count','n_usadas']);
+  return (n!=null&&isFinite(+n)&&+n>0)?+n:null;
+}
 function _satAutoChaveImg(c){ return c?((c.media?'m|':'d|')+c.data+'|'+String(c.url||'').split('?')[0]+'|'+_satIdxEfetivo(c)):''; }
 function satAutoBaseMudou(){
   const sel=document.getElementById('satz-auto-base'), nova=_satAutoBase(), velha=S.satAuto.base||'safras';
@@ -15010,11 +15116,12 @@ async function _satAutoAnalisarImagem(){
     const prep=_satAutoPrepararCiclo(vals,g,leit);
     if(!prep.ok) throw new Error('A imagem selecionada não tem pixels válidos suficientes no talhão ('+prep.motivo+'). Escolha outra data ou uma Média de Safras.');
     const an={ token:S.tokenAtual, base:'imagem', g, leit, amostra:_satAutoAmostra(leit), indice:idx, areaHa, ciclos:[], curva:null, periodo:null, falhos:[], prep,
-      chaveImg:_satAutoChaveImg(c), nomeImg:_satZonasAutoNomeCaptura(c), media:!!c.media, nMedio:(c.media&&c.meta&&c.meta.n_medio!=null&&isFinite(+c.meta.n_medio))?+c.meta.n_medio:null };
+      chaveImg:_satAutoChaveImg(c), nomeImg:_satZonasAutoNomeCaptura(c), media:!!c.media, nMedio:(c.media&&c.meta&&c.meta.n_medio!=null&&isFinite(+c.meta.n_medio))?+c.meta.n_medio:null,
+      nCenas:c.media?_satAutoNCenas(c.meta):null };
     S.satAuto.analise=an; S.satAuto.sel={}; S.satAuto.motivo={}; S.satAuto.modoMapa='final'; S.satAuto.previa=null;
     _satAutoRecalcular();
     const r=S.satAuto.comb;
-    S.satAuto.resumo=(r.k===1?'Talhão uniforme nesta imagem (1 classe)':r.k+' classes de vigor escolhidas pelos dados')+' · '+an.nomeImg+'. Clique em “Gerar prévia”.';
+    S.satAuto.resumo=(r.k===1?'Imagem praticamente homogênea (1 classe)':r.k+' classes de vigor escolhidas pelos dados')+' · '+an.nomeImg+'. Clique em “Gerar prévia”.';
     prog(S.satAuto.resumo);
   }catch(e){
     if(!cancelado()){ console.warn('[satAuto imagem]',e); if(st) st.textContent=String((e&&e.message)||e).slice(0,260); }
@@ -15089,7 +15196,7 @@ function _satAutoPrepararPainel(){
   ['satz-auto-anos-campo','satz-auto-indice-campo','satz-auto-regiao-campo'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=base==='imagem'?'none':''; });
   const desc=document.getElementById('satz-auto-desc');
   if(desc) desc.textContent=base==='imagem'
-    ?('Separa as zonas pela variabilidade espacial da imagem selecionada (de preferência uma Média de Safras). O número de classes e o tamanho das zonas saem dos dados; só zonas finas (menos de 30 m) e manchas menores que a área mínima são absorvidas. '
+    ?('Separa as zonas pela variabilidade espacial da imagem selecionada (de preferência uma Média de Safras), medida em relação ao próprio talhão como no modo por tamanho de zona: diferenças pequenas também viram classes. O número de classes e o tamanho das zonas saem dos dados; só zonas finas (menos de 30 m) e manchas menores que a área mínima são absorvidas. '
       +(semImg?'Nenhuma imagem EVI ou NDMI selecionada: escolha uma no calendário ou gere uma Média de Safras.':'Imagem: '+_satZonasAutoNomeCaptura(c)+'.'))
     :'Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.';
   const fonte=document.getElementById('satz-auto-fonte');
@@ -15233,13 +15340,14 @@ function _satAutoBBox(g){
 }
 function _satAutoAspecto(g){ const bb=_satAutoBBox(g), lat=g.ymax-((bb.y0+bb.y1)/2)*g.py, mx=g.px*111320*Math.cos(lat*Math.PI/180), my=g.py*110540; return ((bb.y1-bb.y0+1)*my)/Math.max(1e-9,(bb.x1-bb.x0+1)*mx); }
 function _satAutoTamanho(g, larg, altMax){ const a=Math.max(0.25,Math.min(3,_satAutoAspecto(g))); let w=larg,h=Math.round(larg*a); if(h>altMax){ h=altMax; w=Math.round(h/a); } return [Math.max(20,w),Math.max(20,h)]; }
-function _satAutoPintar(cv, g, tipo, dados, zonas){
+function _satAutoPintar(cv, g, tipo, dados, zonas, amp){
   if(!cv||!cv.getContext||!dados) return; let ctx=null; try{ ctx=cv.getContext('2d'); }catch(e){} if(!ctx) return;
   const bb=_satAutoBBox(g), bw=bb.x1-bb.x0+1, bh=bb.y1-bb.y0+1;
   const off=document.createElement('canvas'); off.width=bw; off.height=bh; const octx=off.getContext('2d'); if(!octx) return;
   const img=octx.createImageData(bw,bh), D=img.data, hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
   const rampa=SATAUTO_EVI_RAMPA.map(hex), corC=SATZ_CLASSE_CORES.map(hex);
-  const corV=v=>{ const t=Math.max(0,Math.min(1,(v+20)/40))*(rampa.length-1), i=Math.min(rampa.length-2,Math.floor(t)), f=t-i; return [0,1,2].map(c=>Math.round(rampa[i][c]*(1-f)+rampa[i+1][c]*f)); };
+  const A=(amp>0)?amp:20;
+  const corV=v=>{ const t=Math.max(0,Math.min(1,(v+A)/(2*A)))*(rampa.length-1), i=Math.min(rampa.length-2,Math.floor(t)), f=t-i; return [0,1,2].map(c=>Math.round(rampa[i][c]*(1-f)+rampa[i+1][c]*f)); };
   if(tipo!=='zonas') for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){ const i=(y+bb.y0)*g.w+(x+bb.x0), o=(y*bw+x)*4; if(!g.inside[i]) continue;
     let c=null; if(tipo==='classes'){ const q=dados[i]; if(q>=0) c=corC[q]; } else { const v=dados[i]; c=isFinite(v)?corV(v):[200,202,196]; }
     if(!c) continue; D[o]=c[0]; D[o+1]=c[1]; D[o+2]=c[2]; D[o+3]=255; }
@@ -15407,7 +15515,7 @@ function _satAutoRenderImagem(box,an,r){
   const [mw,mh]=_satAutoTamanho(an.g,640,440);
   const legenda=ehClasse
     ? r.classes.map(c=>'<span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:'+c.cor+';"></span>'+_smEsc(c.nome)+'</span>').join('')
-    : '<span style="display:flex;align-items:center;gap:6px;">Baixo −20%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>Alto +20%</span>';
+    : '<span style="display:flex;align-items:center;gap:6px;">Baixo −'+(r.amp||20)+'%<span style="width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,'+SATAUTO_EVI_RAMPA.join(',')+');"></span>Alto +'+(r.amp||20)+'%</span>';
   const legMapa={ final:'Imagem selecionada · % da mediana', estab:r.k+(r.k===1?' classe':' classes')+' de vigor', zonas:'Prévia · '+(S.satAuto.previa?S.satAuto.previa.features.length:0)+' zonas' }[modo];
   let h='<div style="display:flex;flex-wrap:wrap;gap:14px;">';
   h+='<div style="flex:3 1 460px;min-width:0;background:#2f322c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">';
@@ -15419,20 +15527,20 @@ function _satAutoRenderImagem(box,an,r){
   h+='</div>';
   h+='<div style="flex:2 1 300px;min-width:0;border:1px solid var(--border);border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:11px;">';
   h+='<div style="font-size:14px;font-weight:700;">Variabilidade espacial</div>';
-  h+='<div style="display:flex;align-items:baseline;gap:8px;"><span style="font-size:26px;font-weight:700;color:var(--accent);">'+r.k+'</span><span style="font-size:12px;color:var(--ink);">'+(r.k===1?'classe (talhão uniforme)':'classes, escolhidas pelos dados')+'</span></div>';
+  h+='<div style="display:flex;align-items:baseline;gap:8px;"><span style="font-size:26px;font-weight:700;color:var(--accent);">'+r.k+'</span><span style="font-size:12px;color:var(--ink);">'+(r.k===1?'classe (imagem homogênea)':'classes, escolhidas pelos dados')+'</span></div>';
   if(r.testes&&r.testes.length){
     h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;">FPI + NCE (menor = melhor divisão): '+r.testes.map(t=>{ const tx=t.k+' cl. '+num(t.s)+(t.gapOk?'':' (classes próximas demais)'); return t.k===r.k?'<b style="color:var(--ink);">'+_smEsc(tx)+'</b>':_smEsc(tx); }).join(' · ')+'</div>';
   }
   if(r.alerta) h+='<div style="font-size:11px;line-height:1.45;background:#f8e3df;color:#8a2f22;border-radius:8px;padding:8px 10px;">'+_smEsc(r.alerta)+'</div>';
-  if(r.aviso) h+='<div style="font-size:11px;line-height:1.45;background:#fdf3e1;color:#7a4a00;border-radius:8px;padding:8px 10px;">'+_smEsc(r.aviso)+'</div>';
+  if(r.aviso) h+='<div style="font-size:11px;line-height:1.45;background:#fdf3e1;color:#7a4a00;border-radius:8px;padding:8px 10px;white-space:pre-line;">'+_smEsc(r.aviso)+'</div>';
   h+='<div><div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;font-size:10px;color:var(--muted);padding-bottom:5px;border-bottom:1px solid var(--border);"><span>Classe</span><span style="text-align:right;">Área (ha)</span><span style="text-align:right;">Vigor</span></div>';
   r.classes.forEach(c=>{ h+='<div style="display:grid;grid-template-columns:minmax(0,1fr) 66px 58px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid #eef0ea;"><span style="display:flex;align-items:center;gap:7px;font-weight:700;"><span style="width:11px;height:11px;border-radius:3px;background:'+c.cor+';flex:none;"></span>'+_smEsc(c.nome)+'</span><span style="text-align:right;">'+c.ha.toFixed(1).replace('.',',')+'</span><span style="text-align:right;font-weight:700;">'+pct(c.vigor)+'</span></div>'; });
   h+='</div>';
-  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = média da classe em relação à mediana do talhão. Variação da imagem (CV): '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'%. Imagem: '+an.nomeImg+(an.nMedio!=null?' · N médio '+an.nMedio.toFixed(1).replace('.',','):'')+'.')+'</div>';
+  h+='<div style="font-size:10.5px;color:var(--muted);line-height:1.45;margin-top:auto;">'+_smEsc('Vigor = média da classe em relação à mediana do talhão. Variação da imagem (CV): '+(isFinite(r.cvCiclos)?r.cvCiclos.toFixed(1).replace('.',','):'–')+'% · desvio-padrão do IV '+(isFinite(r.sdIV)?r.sdIV.toFixed(3).replace('.',','):'–')+'. Imagem: '+an.nomeImg+(an.nMedio!=null?' · N médio '+an.nMedio.toFixed(1).replace('.',','):'')+(an.nCenas!=null?' · '+an.nCenas+(an.nCenas===1?' cena':' cenas'):'')+'.')+'</div>';
   h+='</div></div>';
   box.innerHTML=h;
   if(!r.Md) r.Md=_satAutoPreencherValores(r.M,an.g);
-  _satAutoPintar(document.getElementById('satz-auto-mapa'), an.g, modo==='zonas'?'zonas':(ehClasse?'classes':'valores'), ehClasse?r.cls:r.Md, modo==='zonas'?S.satAuto.previa:null);
+  _satAutoPintar(document.getElementById('satz-auto-mapa'), an.g, modo==='zonas'?'zonas':(ehClasse?'classes':'valores'), ehClasse?r.cls:r.Md, modo==='zonas'?S.satAuto.previa:null, r.amp||20);
 }
 // 5) prévia das zonas a partir das manchas
 async function _satAutoGerarPrevia(){
@@ -15471,7 +15579,7 @@ async function _satAutoGerarPrevia(){
     const rotDe=num=>vig?_satzRotuloVigor(r.k,num):((r.modo==='estab'?SATZ_ESTAB_ROTULOS:SATZ_NIVEL_ROTULOS)[num-1]||'');
     const prefixo=vig?'Vigor ':(r.modo==='estab'?'Estabilidade ':'Nível ');
     const estudo=vig?{ versao:1, metodo:'variabilidade espacial', indice:idxRot, imagem:an.nomeImg, n_medio:an.nMedio, classes:r.k,
-        fpi:isFinite(r.fpi)?+r.fpi.toFixed(3):null, nce:isFinite(r.nce)?+r.nce.toFixed(3):null, cv:isFinite(r.cvCiclos)?+r.cvCiclos.toFixed(1):null, area_min_ha:areaMin, alerta:r.alerta||r.aviso||null }
+        fpi:isFinite(r.fpi)?+r.fpi.toFixed(3):null, nce:isFinite(r.nce)?+r.nce.toFixed(3):null, cv:isFinite(r.cvCiclos)?+r.cvCiclos.toFixed(1):null, sd_iv:isFinite(r.sdIV)?+r.sdIV.toFixed(4):null, coerencia:isFinite(r.coerencia)?+r.coerencia.toFixed(2):null, area_min_ha:areaMin, alerta:r.alerta||r.aviso||null }
       :{ versao:1, metodo:r.modo==='estab'?'estabilidade':'nivel', indice:idxRot, periodo:an.periodo[0]+' a '+an.periodo[1], regiao:(SATAUTO_REGIOES[an.regiao]||{}).nome||an.regiao, area_min_ha:areaMin,
       concordancia_media:isFinite(r.concMedia)?+r.concMedia.toFixed(2):null, concordancia_safra_2ciclo:isFinite(r.concSF)?+r.concSF.toFixed(2):null, alerta:r.alerta||r.aviso||null,
       ciclos:an.ciclos.filter(c=>!c.emCurso).map(c=>({ nome:c.nome, tipo:c.tipo, pico:_satAutoISO(c.pico), imagens:_satAutoNImagens(c), concordancia:isFinite(c.conc)?+c.conc.toFixed(2):null, usado:!!S.satAuto.sel[c.id],
@@ -15529,6 +15637,7 @@ async function _satAutoGerarPrevia(){
           <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:4px;"><span>FIDELIDADE AO IV</span><strong id="satz-auto-fid-val" style="color:var(--accent2);">70%</strong></div>
           <input id="satz-auto-fid" type="range" min="30" max="100" step="5" value="70" oninput="document.getElementById('satz-auto-fid-val').textContent=this.value+'%'">
         </div>
+        <div id="satz-prev-res" style="display:none;flex-direction:column;gap:14px;"></div>
         <div id="satz-auto-auto" style="display:none;flex-direction:column;gap:14px;">
           <div><label for="satz-auto-base" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">BASE DA ANÁLISE</label><select id="satz-auto-base" onchange="satAutoBaseMudou()"><option value="safras">Safras separadas (estabilidade)</option><option value="imagem">Imagem selecionada (variabilidade espacial)</option></select></div>
           <div id="satz-auto-desc" style="font-size:11.5px;color:var(--muted);line-height:1.5;">Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.</div>
