@@ -367,10 +367,35 @@ body.mode-sat #painel-coleta,body.mode-sat #painel-rec,body.mode-sat #view-banne
 .dl-opt input{margin-top:1px;flex-shrink:0;cursor:pointer;}
 .dl-opt span{flex:1;}
 .dl-grupo.desabilitado{opacity:.4;pointer-events:none;}
-#satz-toolbar.ativo{display:flex !important;}
+#satz-toolbar.ativo{display:grid !important;}
 .satz-btn{padding:7px 10px;border:1.5px solid var(--sand2);border-radius:8px;background:#fff;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer;}
 .satz-btn:hover{border-color:var(--leaf);color:var(--accent2);}
 .satz-btn-perigo:hover{border-color:#c0392b;color:#c0392b;}
+/* Zonas de manejo (aba Satélite): etapas 1 · Perímetro → 2 · Zonas */
+.satz-etapa{border:1px solid var(--border);border-radius:10px;padding:10px 11px 11px;margin-bottom:9px;background:var(--surface);}
+.satz-etapa-cab{display:flex;align-items:center;gap:7px;margin-bottom:4px;}
+.satz-etapa-num{width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none;}
+.satz-etapa-tit{font-size:12px;font-weight:700;color:var(--ink);flex:1;min-width:0;}
+.satz-selo{font-size:9.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--panel);color:var(--muted);white-space:nowrap;}
+.satz-selo:empty{display:none;}
+.satz-selo.ok{background:var(--accent3);color:var(--accent2);}
+.satz-selo.wrn{background:#fdf3e1;color:#7a4a00;}
+.satz-selo.edit{background:#e3eefb;color:#1d5aa3;}
+.satz-etapa-txt{font-size:10.5px;color:var(--muted);line-height:1.45;margin-bottom:8px;}
+.satz-linha{display:flex;gap:6px;flex-wrap:wrap;}
+.satz-acao{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border:1.5px solid var(--leaf);border-radius:9px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:12px;cursor:pointer;}
+.satz-acao-pri{background:var(--leaf);color:#fff;}
+.satz-acao:disabled{opacity:.6;cursor:default;}
+.satz-larga{width:100%;margin-top:7px;}
+.satz-acao svg,.satz-ferr svg,.satz-link-perigo svg{width:14px;height:14px;flex:none;}
+.satz-painel{border-top:1px dashed var(--border2);margin-top:8px;padding-top:8px;}
+.satz-painel-tit{font-size:9.5px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;}
+.satz-ferramentas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:8px;}
+.satz-ferr{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1.5px solid var(--sand2);border-radius:8px;background:#fff;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;min-width:0;}
+.satz-ferr:hover{border-color:var(--leaf);color:var(--accent2);}
+.satz-ferr.ativo{border-color:var(--leaf);background:var(--accent3);color:var(--accent2);}
+.satz-link-perigo{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--danger);font-size:11px;font-weight:700;cursor:pointer;padding:6px 4px;}
+.satz-link-perigo:hover{text-decoration:underline;}
 .satz-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--sand2);border-radius:8px;background:#fff;font-size:11.5px;}
 .satz-item.editando{border-color:var(--leaf);box-shadow:0 0 0 2px rgba(108,179,45,.18);}
 .satz-item.selecionada{border-color:#222;box-shadow:0 0 0 2px rgba(0,0,0,.15);background:#f7f7f5;}
@@ -873,45 +898,69 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
   </div>
 
   <div class="sec" id="sec-sat-zonas">
-  <!-- Zonas de manejo — desenho manual sobre a imagem de satélite (Fase 1) -->
+  <!-- Zonas de manejo em duas etapas, na ordem de trabalho:
+       1) perímetro do talhão (base das buscas de imagens e das zonas);
+       2) zonas (geradas automaticamente ou desenhadas à mão).
+       As ferramentas do perímetro só aparecem em "Editar perímetro" e somem
+       enquanto as zonas estão em edição (evita duas barras iguais na tela). -->
   <div class="sec-label"><span class="txt"><span class="sec-num"></span>Zonas de manejo</span></div>
-  <button type="button" id="btn-satz-perimetro" onclick="satZonasPerimetroCriar()" style="width:100%;padding:10px;border:1.5px solid var(--leaf);border-radius:9px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:12.5px;cursor:pointer">Criar perímetro</button>
-  <div id="satz-perimetro-acoes" style="display:none;gap:7px;margin-top:7px;flex-wrap:wrap;">
-    <button type="button" id="btn-satz-perimetro-editar" onclick="satZonasPerimetroEditar()" style="flex:1;padding:9px;border:1.5px solid var(--leaf);border-radius:9px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:12px;cursor:pointer">Editar perímetro</button>
-    <button type="button" id="btn-satz-perimetro-salvar" onclick="satZonasPerimetroSalvar()" style="flex:1;padding:9px;border:none;border-radius:9px;background:var(--leaf);color:#fff;font-weight:700;font-size:12px;cursor:pointer">Salvar perímetro</button>
-    <button type="button" id="btn-satz-perimetro-excluir" onclick="satZonasPerimetroExcluir()" style="flex-basis:100%;padding:9px;border:1.5px solid var(--danger);border-radius:9px;background:#fff;color:var(--danger);font-weight:700;font-size:12px;cursor:pointer">Excluir perímetro</button>
-  </div>
-  <button type="button" id="btn-sat-somente-perimetro" onclick="satAlternarSomentePerimetro()" style="display:none;width:100%;margin-top:7px;padding:9px;border:1.5px solid var(--leaf);border-radius:9px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:12px;cursor:pointer">Ver somente perímetro</button>
-  <div id="satz-perim-toolbar" style="display:none;margin-top:7px;gap:6px;flex-wrap:wrap;">
-    <button type="button" onclick="satPerimetroAdicionarPoligono()" class="satz-btn" title="Desenhe outro polígono e junte ao perímetro">▢ Novo polígono</button>
-    <button type="button" onclick="satPerimetroAdicionarCirculo()" class="satz-btn" title="Desenhe um círculo perfeito — ideal para pivôs centrais de irrigação">⭕ Círculo (pivô)</button>
-    <button type="button" onclick="satPerimetroCortarComLinha()" class="satz-btn" title="Desenhe uma linha atravessando o perímetro e clique na parte que deseja retirar">✂ Cortar com linha</button>
-    <button type="button" onclick="satPerimetroAnel()" class="satz-btn" title="Desenhe um polígono DENTRO do perímetro para retirar essa área (ex: benfeitoria, mata nativa, açude)">🕳️ Anel (exclusão)</button>
-    <button type="button" onclick="satPerimetroReverter()" class="satz-btn satz-btn-perigo" title="Desfaz a última ação no perímetro (clique de novo pra desfazer a anterior)">↺ Reverter</button>
-  </div>
-  <div id="satz-perimetro-status" style="font-size:10.5px;color:var(--muted);line-height:1.4;margin:5px 0 8px;">Sem desenho novo: será usado o perímetro cadastrado.</div>
-  <button type="button" id="btn-satz-auto" onclick="satZonasAutoAbrir()" style="width:100%;padding:10px;border:none;border-radius:9px;background:var(--leaf);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer">Gerar automaticamente</button>
-  <button type="button" id="btn-satz-alternar" onclick="satZonasAlternar()" style="width:100%;margin-top:7px;padding:10px;border:1.5px solid var(--leaf);border-radius:9px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:12.5px;cursor:pointer">Criar/Editar manualmente</button>
-  <div id="satz-ref-aviso" class="satz-ref-aviso" style="display:none;">
-    <span>Contorno tracejado = perímetro cadastrado, só referência.</span>
-    <button type="button" onclick="satZonasReferenciaDispensar()">Ocultar</button>
-  </div>
-  <!-- FIX 6: wrapper que só aparece no modo edição (satz-ativo). Fora do modo edição,
-       o consultor só vê o botão "Criar/Editar" — sem a lista longa poluindo a sidebar. -->
-  <div id="satz-modo-edicao" style="display:none;">
-    <div id="satz-toolbar" style="display:none;margin-top:8px;gap:6px;flex-wrap:wrap;">
-      <button type="button" onclick="satZonasComecarPoligono()" class="satz-btn">▢ Novo polígono</button>
-      <button type="button" onclick="satZonasComecarCirculo()" class="satz-btn" title="Desenhe um círculo perfeito — ideal para pivôs centrais de irrigação">⭕ Círculo (pivô)</button>
-      <button type="button" id="btn-satz-cortar" onclick="satZonasCortarComLinha()" class="satz-btn" title="Desenhe uma linha atravessando uma zona pra dividi-la em duas">✂ Cortar com linha</button>
-      <button type="button" onclick="satZonasComecarAnel()" class="satz-btn" title="Desenhe um polígono DENTRO de uma zona para criar um buraco (ex: benfeitoria, mata nativa, açude)">🕳️ Anel (exclusão)</button>
-      <button type="button" id="btn-satz-mesclar" onclick="satZonasMesclarSelecionadas()" class="satz-btn" style="display:none;">🔗 Mesclar (0)</button>
-      <button type="button" onclick="satZonasReverter()" class="satz-btn satz-btn-perigo" title="Desfaz a última ação (clique de novo pra desfazer a anterior)">↺ Reverter</button>
+
+  <div class="satz-etapa" id="satz-etapa-perim">
+    <div class="satz-etapa-cab"><span class="satz-etapa-num">1</span><span class="satz-etapa-tit">Perímetro do talhão</span><span class="satz-selo" id="satz-perim-selo"></span></div>
+    <div id="satz-perimetro-status" class="satz-etapa-txt">Sem desenho novo: será usado o perímetro cadastrado.</div>
+    <div id="satz-perim-criar" class="satz-linha" style="display:none;">
+      <button type="button" id="btn-satz-perimetro-novo" onclick="satZonasPerimetroCriar()" class="satz-acao satz-acao-pri" title="Desenhe o contorno do talhão ponto a ponto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l5-3 6 4-2 8H4z"/></svg>Desenhar contorno</button>
+      <button type="button" onclick="satPerimetroAdicionarCirculo()" class="satz-acao" title="Clique no centro do pivô e arraste até a borda"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="1" fill="currentColor"/></svg>Pivô (círculo)</button>
     </div>
-    <div style="font-size:10.5px;color:var(--muted);margin-top:4px;display:none;" id="satz-dica-editar">Toque no ✎ de uma zona na lista pra arrastar os vértices dela direto no mapa. Segure Ctrl e clique em zonas no mapa pra selecionar várias e mesclar.</div>
-    <div id="satz-lista" style="margin-top:10px;display:flex;flex-direction:column;gap:5px;max-height:320px;overflow-y:auto;padding-right:2px;"></div>
-    <div id="satz-vazio" style="font-size:11.5px;color:var(--muted);margin-top:6px;">Nenhuma zona desenhada ainda.</div>
-    <button type="button" id="btn-satz-salvar" onclick="satZonasSalvarOficial()" style="margin-top:10px;width:100%;padding:10px;border:none;border-radius:9px;background:var(--leaf);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;display:none">Salvar como zonas oficiais</button>
-    <div id="satz-status" style="font-size:11px;color:var(--muted);margin-top:8px;min-height:14px;"></div>
+    <div id="satz-perimetro-acoes" class="satz-linha" style="display:none;">
+      <button type="button" id="btn-satz-perim-painel" onclick="satzPerimetroPainel(true)" class="satz-acao"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l.8-3.2 7.9-7.9 2.4 2.4-7.9 7.9z"/><path d="M9.5 4l2.4 2.4"/></svg>Editar perímetro</button>
+      <button type="button" id="btn-sat-somente-perimetro" onclick="satAlternarSomentePerimetro()" class="satz-acao" style="display:none;">Ver somente perímetro</button>
+    </div>
+    <div id="satz-perim-toolbar" class="satz-painel" style="display:none;">
+      <div class="satz-painel-tit">Ferramentas do perímetro</div>
+      <div class="satz-ferramentas">
+        <button type="button" id="btn-satz-perimetro-editar" onclick="satZonasPerimetroEditar()" class="satz-ferr" title="Arraste os pontos do contorno direto no mapa"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 12L8 3.5 13 12z"/><circle cx="3" cy="12" r="1.6" fill="currentColor"/><circle cx="8" cy="3.5" r="1.6" fill="currentColor"/><circle cx="13" cy="12" r="1.6" fill="currentColor"/></svg>Mover vértices</button>
+        <button type="button" onclick="satPerimetroAdicionarPoligono()" class="satz-ferr" title="Desenhe outro polígono e junte ao perímetro"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l5-3 6 4-2 8H4z"/></svg>Somar polígono</button>
+        <button type="button" onclick="satPerimetroAdicionarCirculo()" class="satz-ferr" title="Desenhe um círculo perfeito — ideal para pivôs centrais de irrigação"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="1" fill="currentColor"/></svg>Somar pivô</button>
+        <button type="button" onclick="satPerimetroCortarComLinha()" class="satz-ferr" title="Desenhe uma linha atravessando o perímetro e clique na parte que deseja retirar"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4.5" cy="12" r="2"/><circle cx="11.5" cy="12" r="2"/><path d="M6 10.4L12.5 2M10 10.4L3.5 2"/></svg>Cortar com linha</button>
+        <button type="button" onclick="satPerimetroAnel()" class="satz-ferr" title="Desenhe um polígono DENTRO do perímetro para retirar essa área (ex: benfeitoria, mata nativa, açude)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1" stroke-dasharray="2 1.6"/></svg>Retirar área</button>
+        <button type="button" id="btn-satz-perimetro" onclick="satZonasPerimetroCriar()" class="satz-ferr" title="Apaga o contorno atual e desenha um novo do zero"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l.8-3.2 7.9-7.9 2.4 2.4-7.9 7.9z"/></svg>Redesenhar</button>
+      </div>
+      <div class="satz-linha" style="align-items:center;">
+        <button type="button" onclick="satPerimetroReverter()" class="satz-ferr" title="Desfaz a última ação no perímetro (clique de novo pra desfazer a anterior)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 010 7H7"/></svg>Desfazer</button>
+        <button type="button" id="btn-satz-perimetro-excluir" onclick="satZonasPerimetroExcluir()" class="satz-link-perigo" title="Exclui o perímetro deste talhão"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg>Excluir</button>
+        <button type="button" onclick="satzPerimetroPainel(false)" class="satz-acao" style="flex:0 0 auto;margin-left:auto;padding:8px 16px;">Concluir</button>
+      </div>
+    </div>
+    <button type="button" id="btn-satz-perimetro-salvar" onclick="satZonasPerimetroSalvar()" class="satz-acao satz-acao-pri satz-larga" style="display:none;">Salvar perímetro</button>
+  </div>
+
+  <div class="satz-etapa" id="satz-etapa-zonas">
+    <div class="satz-etapa-cab"><span class="satz-etapa-num">2</span><span class="satz-etapa-tit">Zonas de manejo</span><span class="satz-selo" id="satz-zonas-selo"></span></div>
+    <div id="satz-zonas-resumo" class="satz-etapa-txt"></div>
+    <button type="button" id="btn-satz-auto" onclick="satZonasAutoAbrir()" class="satz-acao satz-acao-pri" style="width:100%;">Gerar automaticamente</button>
+    <button type="button" id="btn-satz-alternar" onclick="satZonasAlternar()" style="width:100%;margin-top:7px;padding:10px;border:1.5px solid var(--leaf);border-radius:9px;background:var(--accent3);color:var(--accent2);font-weight:700;font-size:12.5px;cursor:pointer">Criar/Editar manualmente</button>
+    <div id="satz-ref-aviso" class="satz-ref-aviso" style="display:none;">
+      <span>Contorno tracejado = perímetro cadastrado, só referência.</span>
+      <button type="button" onclick="satZonasReferenciaDispensar()">Ocultar</button>
+    </div>
+    <!-- FIX 6: wrapper que só aparece no modo edição (satz-ativo). Fora do modo edição,
+         o consultor só vê os botões da etapa — sem a lista longa poluindo a sidebar. -->
+    <div id="satz-modo-edicao" style="display:none;">
+      <div id="satz-toolbar" class="satz-ferramentas" style="display:none;margin-top:9px;">
+        <button type="button" onclick="satZonasComecarPoligono()" class="satz-ferr"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l5-3 6 4-2 8H4z"/></svg>Novo polígono</button>
+        <button type="button" onclick="satZonasComecarCirculo()" class="satz-ferr" title="Desenhe um círculo perfeito — ideal para pivôs centrais de irrigação"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="1" fill="currentColor"/></svg>Círculo (pivô)</button>
+        <button type="button" id="btn-satz-cortar" onclick="satZonasCortarComLinha()" class="satz-ferr" title="Desenhe uma linha atravessando uma zona pra dividi-la em duas"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4.5" cy="12" r="2"/><circle cx="11.5" cy="12" r="2"/><path d="M6 10.4L12.5 2M10 10.4L3.5 2"/></svg>Cortar com linha</button>
+        <button type="button" onclick="satZonasComecarAnel()" class="satz-ferr" title="Desenhe um polígono DENTRO de uma zona para criar um buraco (ex: benfeitoria, mata nativa, açude)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1" stroke-dasharray="2 1.6"/></svg>Retirar área</button>
+        <button type="button" id="btn-satz-mesclar" onclick="satZonasMesclarSelecionadas()" class="satz-ferr" style="display:none;">Mesclar (0)</button>
+        <button type="button" onclick="satZonasReverter()" class="satz-ferr" title="Desfaz a última ação (clique de novo pra desfazer a anterior)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 010 7H7"/></svg>Desfazer</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:4px;display:none;" id="satz-dica-editar">Toque no ✎ de uma zona na lista pra arrastar os vértices dela direto no mapa. Segure Ctrl e clique em zonas no mapa pra selecionar várias e mesclar.</div>
+      <div id="satz-lista" style="margin-top:10px;display:flex;flex-direction:column;gap:5px;max-height:320px;overflow-y:auto;padding-right:2px;"></div>
+      <div id="satz-vazio" style="font-size:11.5px;color:var(--muted);margin-top:6px;">Nenhuma zona desenhada ainda.</div>
+      <button type="button" id="btn-satz-salvar" onclick="satZonasSalvarOficial()" style="margin-top:10px;width:100%;padding:10px;border:none;border-radius:9px;background:var(--leaf);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;display:none">Salvar como zonas oficiais</button>
+      <div id="satz-status" style="font-size:11px;color:var(--muted);margin-top:8px;min-height:14px;"></div>
+    </div>
   </div>
   </div>
 
@@ -7504,6 +7553,7 @@ function _satSomentePerimetroUI(){
   const tem=!!(S.geoData&&S.geoData.features&&S.geoData.features.length);
   b.style.display=tem?'block':'none';
   b.textContent=S.sat.somentePerimetro?'Ver zonas':'Ver somente perímetro';
+  _satzSecaoUI();
 }
 
 // Gera N pontos aleatórios dentro de um polígono (com limite de tentativas
@@ -9311,6 +9361,7 @@ function satZonasIniciar(){
   else if(!S.map.hasLayer(S.satZonas.grupo)) S.satZonas.grupo.addTo(S.map);
   if(!S.satZonas.labelGrupo) S.satZonas.labelGrupo = new L.LayerGroup().addTo(S.map);
   else if(!S.map.hasLayer(S.satZonas.labelGrupo)) S.satZonas.labelGrupo.addTo(S.map);
+  if(S.satZonasAuto.perimPainel) satzPerimetroPainel(false);   // perímetro e zonas não ficam em edição ao mesmo tempo
   S.satZonas.ativo = true;
   // FIX 6: mostra o painel de edição (toolbar + lista + salvar)
   const wrap=document.getElementById('satz-modo-edicao'); if(wrap) wrap.style.display='';
@@ -9324,6 +9375,7 @@ function satZonasIniciar(){
     btn.style.border='1.5px solid var(--leaf)';
   }
   document.getElementById('satz-toolbar').classList.add('ativo');
+  _satzSecaoUI();
   const dica=document.getElementById('satz-dica-editar'); if(dica) dica.style.display=S.satZonas.itens.length?'block':'none';
 
   // esconde a sobreposição somente-leitura das zonas oficiais (contorno
@@ -9441,14 +9493,15 @@ function satZonasParar(){
   // FIX 6: oculta o painel de edição (só o botão "Criar/Editar" fica visível)
   const wrapZ=document.getElementById('satz-modo-edicao'); if(wrapZ) wrapZ.style.display='none';
   const btn=document.getElementById('btn-satz-alternar');
-  // Volta ao verde sólido, igual aos demais botões principais do layout.
+  // Volta ao botão secundário (o principal da etapa é "Gerar automaticamente").
   if(btn){
-    btn.textContent='Criar/Editar';
-    btn.style.background='var(--leaf)';
-    btn.style.color='#fff';
-    btn.style.border='none';
+    btn.textContent='Criar/Editar manualmente';
+    btn.style.background='var(--accent3)';
+    btn.style.color='var(--accent2)';
+    btn.style.border='1.5px solid var(--leaf)';
   }
   document.getElementById('satz-toolbar').classList.remove('ativo');
+  _satzSecaoUI();
   const dica=document.getElementById('satz-dica-editar'); if(dica) dica.style.display='none';
   // FIX (rótulos duplicados): as camadas de EDIÇÃO (polígonos coloridos +
   // rótulos com área em 2 casas) precisam sair do mapa ANTES de redesenhar
@@ -9708,7 +9761,7 @@ function _satZonasAtualizarSelecaoVisual(){
   if(btn){
     const n=S.satZonas.selecionados.size;
     btn.style.display = n>=2 ? '' : 'none';
-    btn.textContent = '🔗 Mesclar ('+n+')';
+    btn.textContent = 'Mesclar ('+n+')';
   }
 }
 
@@ -9954,7 +10007,7 @@ function renderSatzLista(){
     return;
   }
   if(vazio) vazio.style.display='none';
-  if(btnSalvar){ btnSalvar.style.display=''; btnSalvar.textContent='💾 Salvar como zonas oficiais'; }
+  if(btnSalvar){ btnSalvar.style.display=''; btnSalvar.textContent='Salvar como zonas oficiais'; }
 
   // FIX 5: ordenar zonas do menor para o maior (nomes numéricos primeiro,
   // depois alfabéticos). Não altera a ordem no S.satZonas.itens (para não
@@ -9988,7 +10041,7 @@ function renderSatzLista(){
       (it.classe ? '<span title="'+_smEsc(_satzClasseRotulo(it))+'" style="flex-shrink:0;font-size:10px;font-weight:700;border-radius:6px;padding:1px 5px;background:'+_satzCorClasse(it.classe)+';color:'+(_satzCorClasse(it.classe)==='#f2cf3a'?'#24271f':'#fff')+';">'+_smEsc(_satzClasseSigla(it))+'</span>' : '')+
       (duplicada ? '<span style="color:#e0392b;font-size:13px;" title="Nome duplicado">⚠️</span>' : '')+
       '<span class="satz-area">'+ha.toFixed(2)+' ha</span>'+
-      '<span class="satz-icone'+(editando?' editando':'')+'" onclick="event.stopPropagation();satZonasEditarToggle(\''+it.id+'\')" title="'+(editando?'Concluir edição desta zona':'Arrastar vértices desta zona')+'">'+(editando?'💾':'✎')+'</span>'+
+      '<span class="satz-icone'+(editando?' editando':'')+'" onclick="event.stopPropagation();satZonasEditarToggle(\''+it.id+'\')" title="'+(editando?'Concluir edição desta zona':'Arrastar vértices desta zona')+'">'+(editando?'✓':'✎')+'</span>'+
       '<span class="satz-icone satz-del" onclick="event.stopPropagation();satZonasExcluirUma(\''+it.id+'\')" title="Excluir esta zona">✕</span>'+
     '</div>';
   }).join('');
@@ -10003,8 +10056,9 @@ function renderSatzLista(){
   if(btnMesclar){
     const n=S.satZonas.selecionados.size;
     btnMesclar.style.display = n>=2 ? '' : 'none';
-    btnMesclar.textContent = '🔗 Mesclar ('+n+')';
+    btnMesclar.textContent = 'Mesclar ('+n+')';
   }
+  _satzSecaoUI();
 }
 
 // clique na LISTA (não no mapa) também respeita Ctrl+clique pra selecionar
@@ -13350,7 +13404,7 @@ function satZonasAutoAtualizarModo(){
   // Automático: sem complexidade/fidelidade; o painel das safras ocupa o modal largo
   ['satz-auto-complex-row','satz-auto-fid-row'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=auto?'none':''; });
   const pa=document.getElementById('satz-auto-auto'); if(pa) pa.style.display=auto?'flex':'none';
-  const cx=document.getElementById('satz-auto-caixa'); if(cx) cx.style.width=auto?'min(1120px,96vw)':'min(520px,96vw)';
+  const cx=document.getElementById('satz-auto-caixa'); if(cx) cx.style.width=auto?'min(640px,94vw)':'min(520px,96vw)';
   const f=document.getElementById('satz-auto-fonte'); if(f) f.textContent=auto?'Automático · uma imagem por ciclo, sem usar a imagem selecionada':_satZonasAutoNomeCaptura(S.sat.capturas[S.sat.atual]);
   if(auto){ _satAutoPrepararPainel(); return; }
   const g=document.getElementById('satz-auto-gerar'); if(g&&!S.satZonasAuto.rodando){ g.disabled=false; g.style.opacity=''; }
@@ -13411,31 +13465,90 @@ function _satZonasPerimetroExibir(gj){
   try{S.satZonasAuto.perimetroLayer.bringToBack();}catch(e){}
 }
 function _satZonasAutoAtualizarPerimetroStatus(){
-  const el=document.getElementById('satz-perimetro-status'),btn=document.getElementById('btn-satz-perimetro'),acoes=document.getElementById('satz-perimetro-acoes'),salvar=document.getElementById('btn-satz-perimetro-salvar');
-  if(!el||!btn)return;
+  const el=document.getElementById('satz-perimetro-status');
+  if(!el)return;
   const temNovo=!!(S.satZonasAuto.perimetro&&S.satZonasAuto.perimetro.features&&S.satZonasAuto.perimetro.features.length);
   const temSalvo=!!(S.modeloB&&S.modeloB.perimetro&&S.modeloB.perimetro.features&&S.modeloB.perimetro.features.length);
-  if(acoes)acoes.style.display=(temNovo||temSalvo)?'flex':'none';
-  const tbP=document.getElementById('satz-perim-toolbar');if(tbP)tbP.style.display=(temNovo||temSalvo)?'flex':'none';
-  if(salvar)salvar.style.display=S.satZonasAuto.perimetroSujo?'':'none';
-  if(temNovo){el.textContent=S.satZonasAuto.perimetroSujo?'Perímetro desenhado. Salve para usá-lo nas buscas de imagens.':'Perímetro salvo e ativo nas buscas de imagens.';btn.textContent='Redesenhar perímetro';}
-  else if(temSalvo){el.textContent='Perímetro cadastrado e ativo nas buscas de imagens.';btn.textContent='Redesenhar perímetro';}
-  else{el.textContent='Nenhum perímetro cadastrado. Desenhe e salve um para buscar imagens.';btn.textContent='Criar perímetro';}
+  const fc=temNovo?S.satZonasAuto.perimetro:(temSalvo?S.modeloB.perimetro:null);
+  let ha=0; if(fc){ try{ fc.features.forEach(f=>{ if(f&&f.geometry) ha+=_polyHa(f.geometry); }); }catch(e){ ha=0; } }
+  const area=ha>0?ha.toFixed(2).replace('.',',')+' ha · ':'';
+  if(temNovo) el.textContent=area+(S.satZonasAuto.perimetroSujo?'Desenhado, ainda não salvo. Salve para usá-lo nas buscas de imagens.':'Salvo e ativo nas buscas de imagens.');
+  else if(temSalvo) el.textContent=area+'Cadastrado e ativo nas buscas de imagens.';
+  else el.textContent='Desenhe o contorno do talhão: ele define a área das buscas de imagens e das zonas.';
+  _satzSecaoUI();
+}
+// Ícone do botão "Mover vértices" (o rótulo muda quando o ajuste está ligado)
+const SATZ_ICO_VERT='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 12L8 3.5 13 12z"/><circle cx="3" cy="12" r="1.6" fill="currentColor"/><circle cx="8" cy="3.5" r="1.6" fill="currentColor"/><circle cx="13" cy="12" r="1.6" fill="currentColor"/></svg>';
+function _satzBtnVertices(ativo){
+  const b=document.getElementById('btn-satz-perimetro-editar'); if(!b) return;
+  b.innerHTML=SATZ_ICO_VERT+(ativo?'Concluir vértices':'Mover vértices');
+  b.classList.toggle('ativo',!!ativo);
+}
+// Mostra só o que vale para o momento: sem perímetro → criar; com perímetro →
+// editar (ferramentas num painel próprio); zonas em edição → só a etapa 2.
+function _satzSecaoUI(){
+  const $=id=>document.getElementById(id);
+  if(!$('sec-sat-zonas')) return;
+  const temNovo=!!(S.satZonasAuto.perimetro&&S.satZonasAuto.perimetro.features&&S.satZonasAuto.perimetro.features.length);
+  const temSalvo=!!(S.modeloB&&S.modeloB.perimetro&&S.modeloB.perimetro.features&&S.modeloB.perimetro.features.length);
+  const temPerim=temNovo||temSalvo, sujo=!!S.satZonasAuto.perimetroSujo, editZ=!!(S.satZonas&&S.satZonas.ativo);
+  if(!temPerim) S.satZonasAuto.perimPainel=false;
+  const painel=!!S.satZonasAuto.perimPainel&&!editZ;
+  const mostra=(id,v,disp)=>{ const el=$(id); if(el) el.style.display=v?(disp||''):'none'; };
+  mostra('satz-perim-criar',!temPerim&&!editZ,'flex');
+  mostra('satz-perimetro-acoes',temPerim&&!painel&&!editZ,'flex');
+  mostra('satz-perim-toolbar',painel,'block');
+  mostra('btn-satz-perimetro-salvar',sujo&&!editZ,'');
+  const selo=(id,t,c)=>{ const el=$(id); if(el){ el.textContent=t; el.className='satz-selo'+(c?' '+c:''); } };
+  if(painel) selo('satz-perim-selo','Editando','edit');
+  else if(!temPerim) selo('satz-perim-selo','Sem perímetro','');
+  else if(sujo) selo('satz-perim-selo','Não salvo','wrn');
+  else selo('satz-perim-selo','Salvo','ok');
+  const nOf=(S.geoData&&S.geoData.features)?S.geoData.features.length:0, nMem=(S.satZonas&&S.satZonas.itens)?S.satZonas.itens.length:0;
+  mostra('btn-satz-auto',!editZ&&!painel,'');
+  mostra('btn-satz-alternar',!painel,'');
+  if(editZ) selo('satz-zonas-selo','Editando','edit');
+  else if(nOf) selo('satz-zonas-selo',nOf+(nOf===1?' oficial':' oficiais'),'ok');
+  else selo('satz-zonas-selo','Nenhuma','');
+  const rz=$('satz-zonas-resumo');
+  if(rz) rz.textContent=painel?'Conclua a edição do perímetro para gerar ou editar as zonas.'
+    :editZ?(nMem+(nMem===1?' zona':' zonas')+' no desenho. As mudanças só valem depois de “Salvar como zonas oficiais”.')
+    :nOf?(nOf+(nOf===1?' zona oficial salva.':' zonas oficiais salvas.')+' Gere de novo ou edite manualmente.')
+    :temPerim?'Nenhuma zona ainda. Gere a partir das imagens ou desenhe manualmente.'
+    :'Nenhuma zona ainda. Para gerar automaticamente, comece pelo perímetro.';
+}
+function satzPerimetroPainel(abrir){
+  if(abrir){
+    if(S.satZonas&&S.satZonas.ativo){ toast('Saia do modo de edição das zonas para mexer no perímetro.','wrn'); return; }
+    S.satZonasAuto.perimPainel=true;
+  }else{
+    const ajustando=!!S.satZonasAuto.perimetroEditando;
+    if(ajustando) satZonasPerimetroEditar();          // conclui o ajuste de vértices (marca como não salvo)
+    if(S.satZonasAuto.perimetroDrawer){ try{ S.satZonasAuto.perimetroDrawer.disable(); }catch(e){} S.satZonasAuto.perimetroDrawer=null; }
+    if(S.satPerimFn&&S.map){ S.map.off('draw:created',S.satPerimFn); S.satPerimFn=null; }
+    if(S.satPerimCriarFn&&S.map){ S.map.off('draw:created',S.satPerimCriarFn); S.satPerimCriarFn=null; }
+    S.satZonasAuto.perimPainel=false;
+    if(S.satZonasAuto.perimetroSujo&&!ajustando) toast('Perímetro alterado. Clique em “Salvar perímetro” para ativá-lo nas buscas.','ok',5000);
+  }
+  _satzSecaoUI();
 }
 function satZonasPerimetroCriar(){
   if(!S.map){toast('Mapa ainda não carregado.','wrn');return;}
   if(typeof L.Draw==='undefined'){toast('Ferramenta de desenho não carregou — recarregue a página.','err');return;}
   if(S.satZonas.ativo)satZonasParar();
   if(S.satZonasAuto.perimetroDrawer){try{S.satZonasAuto.perimetroDrawer.disable();}catch(e){}}
+  // sem isso, o desenho de outra ferramenta podia disparar também este (e trocar o perímetro inteiro)
+  if(S.satPerimFn){S.map.off('draw:created',S.satPerimFn);S.satPerimFn=null;}
+  if(S.satPerimCriarFn){S.map.off('draw:created',S.satPerimCriarFn);S.satPerimCriarFn=null;}
   const concluir=e=>{
-    S.map.off('draw:created',concluir);S.satZonasAuto.perimetroDrawer=null;
+    S.map.off('draw:created',concluir);S.satPerimCriarFn=null;S.satZonasAuto.perimetroDrawer=null;
     _satPerimetroEmpilhar();const f=e.layer.toGeoJSON();S.satZonasAuto.perimetro={type:'FeatureCollection',features:[f]};
     S.satZonasAuto.perimetroSujo=true;S.satZonasAuto.perimetroEditando=false;
     _satZonasPerimetroExibir(S.satZonasAuto.perimetro);
     S.sat._mask=null;S.sat._maskKey=null;_satZonasAutoAtualizarPerimetroStatus();
     toast('Perímetro criado. Clique em “Salvar perímetro” para ativá-lo nas buscas.','ok',6000);
   };
-  S.map.once('draw:created',concluir);
+  S.satPerimCriarFn=concluir;S.map.once('draw:created',concluir);
   S.satZonasAuto.perimetroDrawer=new L.Draw.Polygon(S.map,{shapeOptions:{color:'#e0392b',weight:3,fillOpacity:.14,fillColor:'#e0392b'},showArea:true,metric:['ha','m']});
   S.satZonasAuto.perimetroDrawer.enable();
   toast('Desenhe o polígono e feche-o clicando no primeiro ponto.','ok',5000);
@@ -13449,13 +13562,13 @@ function satZonasPerimetroEditar(){
   if(!S.satZonasAuto.perimetroEditando){
     _satPerimetroEmpilhar();
     S.satZonasAuto.perimetroLayer.eachLayer(l=>{if(l.editing)l.editing.enable();_perimetroAreaAoVivoLigar(l);});
-    S.satZonasAuto.perimetroEditando=true;if(btn)btn.textContent='Concluir edição';
-    toast('Arraste os pontos do perímetro e clique em “Concluir edição”.','ok',5000);
+    S.satZonasAuto.perimetroEditando=true;_satzBtnVertices(true);
+    toast('Arraste os pontos do perímetro e clique em “Concluir vértices”.','ok',5000);
   }else{
     S.satZonasAuto.perimetroLayer.eachLayer(l=>{if(l.editing)l.editing.disable();_perimetroAreaAoVivoDesligar(l);});
     S.satZonasAuto.perimetro=_satZonasPerimetroGeoJSONDaCamada();
     S.satZonasAuto.perimetroEditando=false;S.satZonasAuto.perimetroSujo=true;
-    if(btn)btn.textContent='Editar perímetro';S.sat._mask=null;S.sat._maskKey=null;_satZonasAutoAtualizarPerimetroStatus();
+    _satzBtnVertices(false);S.sat._mask=null;S.sat._maskKey=null;_satZonasAutoAtualizarPerimetroStatus();
     toast('Edição concluída. Salve o perímetro para ativá-lo nas buscas.','ok',5000);
   }
 }
@@ -13485,13 +13598,13 @@ function _satPerimetroPausarEdicao(){
   S.satZonasAuto.perimetroLayer.eachLayer(l=>{if(l.editing)l.editing.disable();_perimetroAreaAoVivoDesligar(l);});
   S.satZonasAuto.perimetro=_satZonasPerimetroGeoJSONDaCamada();
   S.satZonasAuto.perimetroEditando=false;
-  const b=document.getElementById('btn-satz-perimetro-editar');if(b)b.textContent='Editar perímetro';
+  _satzBtnVertices(false);
   return true;
 }
 function _satPerimetroAplicar(fc,msg){
   if(!fc||!fc.features.length){toast('O perímetro ficaria vazio — ação cancelada.','wrn');S.satPerimHist.pop();return;}
   S.satZonasAuto.perimetro=fc;S.satZonasAuto.perimetroSujo=true;S.satZonasAuto.perimetroEditando=false;
-  const b=document.getElementById('btn-satz-perimetro-editar');if(b)b.textContent='Editar perímetro';
+  _satzBtnVertices(false);
   _satZonasPerimetroExibir(fc);
   S.sat._mask=null;S.sat._maskKey=null;_satZonasAutoAtualizarPerimetroStatus();
   if(msg)toast(msg+' Salve o perímetro para ativá-lo nas buscas.','ok',6000);
@@ -13502,6 +13615,7 @@ function _satPerimetroPrep(){
   if(typeof turf==='undefined'){toast('Biblioteca de geometria (turf) não carregou — verifique a internet.','err');return false;}
   if(S.satZonas&&S.satZonas.ativo)satZonasParar();
   if(S.satZonasAuto.perimetroDrawer){try{S.satZonasAuto.perimetroDrawer.disable();}catch(e){}S.satZonasAuto.perimetroDrawer=null;}
+  if(S.satPerimCriarFn){S.map.off('draw:created',S.satPerimCriarFn);S.satPerimCriarFn=null;}
   if(S.satPerimCorteLayer){try{S.map.removeLayer(S.satPerimCorteLayer);}catch(e){}S.satPerimCorteLayer=null;}
   _satPerimetroPausarEdicao();
   return true;
@@ -13588,7 +13702,7 @@ function satPerimetroAnel(){
 async function satPerimetroReverter(){
   if(S.satZonasAuto.perimetroDrawer){try{S.satZonasAuto.perimetroDrawer.disable();}catch(e){}S.satZonasAuto.perimetroDrawer=null;}
   if(S.satPerimCorteLayer){try{S.map.removeLayer(S.satPerimCorteLayer);}catch(e){}S.satPerimCorteLayer=null;}
-  if(S.satZonasAuto.perimetroEditando&&S.satZonasAuto.perimetroLayer){S.satZonasAuto.perimetroLayer.eachLayer(l=>{if(l.editing)l.editing.disable();_perimetroAreaAoVivoDesligar(l);});S.satZonasAuto.perimetroEditando=false;const b=document.getElementById('btn-satz-perimetro-editar');if(b)b.textContent='Editar perímetro';}
+  if(S.satZonasAuto.perimetroEditando&&S.satZonasAuto.perimetroLayer){S.satZonasAuto.perimetroLayer.eachLayer(l=>{if(l.editing)l.editing.disable();_perimetroAreaAoVivoDesligar(l);});S.satZonasAuto.perimetroEditando=false;_satzBtnVertices(false);}
   let alvo;
   if(S.satPerimHist.length){alvo=S.satPerimHist.pop();}
   else{
@@ -13717,6 +13831,7 @@ async function satZonasPerimetroSalvar(){
   const btn=document.getElementById('btn-satz-perimetro-salvar');if(btn){btn.disabled=true;btn.textContent='Salvando…';}
   try{
     const resultado=await _perimetroPersistir(gj);
+    S.satZonasAuto.perimPainel=false;_satzSecaoUI();
     if(!resultado.aviso)toast('Perímetro salvo e área do talhão atualizada. As próximas buscas usarão esta área.','ok',6000);
   }catch(e){toast('Não foi possível salvar o perímetro: '+((e&&e.message)||e),'err',7000);}
   finally{if(btn){btn.disabled=false;btn.textContent='Salvar perímetro';}}
@@ -14382,34 +14497,64 @@ function _satAutoRegiaoSugerida(){
   return 'co';
 }
 
-// 1) Curva do talhão — médias por imagem, mês a mês (cache compartilhado com o calendário)
+// 1) Curva do talhão — médias por imagem, mês a mês (cache compartilhado com o calendário).
+// O calendário pede um mês por vez; aqui são dezenas. Para não esbarrar no limite de
+// requisições do serviço: 2 meses por vez, novas tentativas espaçadas e, no fim, uma
+// segunda rodada lenta só com os meses que falharam. Meses lidos ficam no cache, então
+// "Analisar de novo" busca apenas os que faltaram.
+function _satAutoMotivoMaisComum(erros){
+  const c={}; Object.keys(erros).forEach(k=>{ const e=String(erros[k]).slice(0,160); c[e]=(c[e]||0)+1; });
+  return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||'';
+}
 async function _satAutoCarregarCurva(anos, prog, cancelado){
   const hoje=new Date(); let a=hoje.getUTCFullYear(), m=hoje.getUTCMonth()+1;
   const meses=[]; for(let k=0;k<12*anos+5;k++){ meses.unshift([a,m]); m--; if(m<1){ m=12; a--; } }
   S.satCal._statsCache=S.satCal._statsCache||{};
-  let feitos=0, falhas=0;
-  await _satAutoPool(meses, 4, async(par)=>{
-    if(cancelado()) return;
-    const ano=par[0], mes=par[1], chave=S.tokenAtual+'|'+ano+'|'+mes;
-    if(!S.satCal._statsCache[chave]){
-      let ok=false;
-      for(let t=0;t<2&&!ok&&!cancelado();t++){
-        try{
-          const resp=await sb.functions.invoke(SAT_FN,{ body:Object.assign({ token:S.tokenAtual, action:'stats', ano, mes },_satPerimetroBuscaPayload()) });
-          if(resp&&!resp.error&&resp.data&&resp.data.ok){ const mapa={}; for(const s of (resp.data.stats||[])) if(s&&s.data) mapa[s.data]=s; S.satCal._statsCache[chave]=mapa; ok=true; }
-        }catch(e){}
-      }
-      if(!ok) falhas++;
-    }
+  const esp=S.satAuto.espera||{ tentativas:[1500,4000], sequencial:2500 };
+  const dorme=ms=>new Promise(r=>setTimeout(r,ms));
+  const chave=(ano,mes)=>S.tokenAtual+'|'+ano+'|'+mes;
+  const buscar=async(ano,mes)=>{   // null = ok; texto = motivo da falha
+    try{
+      const resp=await sb.functions.invoke(SAT_FN,{ body:Object.assign({ token:S.tokenAtual, action:'stats', ano, mes },_satPerimetroBuscaPayload()) });
+      if(resp&&resp.error) return (await _satErroResposta(resp.error)).message;
+      if(!resp||!resp.data||!resp.data.ok) return String((resp&&resp.data&&(resp.data.erro||resp.data.message||resp.data.error))||'o serviço respondeu sem dados');
+      const mapa={}; for(const st of (resp.data.stats||[])) if(st&&st.data) mapa[st.data]=st;
+      S.satCal._statsCache[chave(ano,mes)]=mapa; return null;
+    }catch(e){ return String((e&&e.message)||e||'falha de rede'); }
+  };
+  const faltam=meses.filter(p=>!S.satCal._statsCache[chave(p[0],p[1])]);
+  const jaLidos=meses.length-faltam.length, erros={}; let feitos=jaLidos, sucessos=0, falhas=0, foraDoAr=false;
+  prog(feitos, meses.length);
+  await _satAutoPool(faltam, 2, async(par)=>{
+    if(cancelado()||foraDoAr) return;
+    let erro=await buscar(par[0],par[1]);
+    for(let t=0;erro&&t<esp.tentativas.length&&!cancelado()&&!foraDoAr;t++){ await dorme(esp.tentativas[t]); erro=await buscar(par[0],par[1]); }
+    if(erro){ erros[par[0]+'-'+par[1]]=erro; falhas++; } else sucessos++;
+    if(!sucessos&&!jaLidos&&falhas>=4) foraDoAr=true;  // nada respondeu e nada no cache: não insiste mês a mês
     feitos++; prog(feitos, meses.length);
   });
   if(cancelado()) return null;
-  if(falhas>meses.length*0.25) throw new Error('Não consegui ler a série de imagens do talhão ('+falhas+' de '+meses.length+' meses falharam). Tente de novo em instantes.');
+  if(!foraDoAr){
+    const pend=faltam.filter(p=>erros[p[0]+'-'+p[1]]);
+    for(let i=0;i<pend.length;i++){
+      if(cancelado()) return null;
+      prog(meses.length, meses.length, 'Buscando de novo os meses que falharam… '+(i+1)+'/'+pend.length);
+      await dorme(esp.sequencial);
+      const p=pend[i], erro=await buscar(p[0],p[1]);
+      if(erro) erros[p[0]+'-'+p[1]]=erro; else delete erros[p[0]+'-'+p[1]];
+    }
+  }
+  if(cancelado()) return null;
+  const falhos=Object.keys(erros), motivo=falhos.length?_satAutoMotivoMaisComum(erros):'';
+  if(foraDoAr||falhos.length>meses.length*0.5)
+    throw new Error('Não consegui ler a série de imagens do talhão ('+(foraDoAr?'o serviço de estatísticas não respondeu':falhos.length+' de '+meses.length+' meses falharam')+(motivo?': '+motivo:'')+'). Tente de novo em instantes; os meses já lidos ficam guardados.');
   const pts=[];
-  meses.forEach(par=>{ const mapa=S.satCal._statsCache[S.tokenAtual+'|'+par[0]+'|'+par[1]]; if(!mapa) return;
-    Object.keys(mapa).forEach(dt=>{ const s=mapa[dt]; if(s&&s.evi_medio!=null&&isFinite(+s.evi_medio)) pts.push({ data:dt, v:+s.evi_medio }); }); });
+  meses.forEach(par=>{ const mapa=S.satCal._statsCache[chave(par[0],par[1])]; if(!mapa) return;
+    Object.keys(mapa).forEach(dt=>{ const st=mapa[dt]; if(st&&st.evi_medio!=null&&isFinite(+st.evi_medio)) pts.push({ data:dt, v:+st.evi_medio }); }); });
   pts.sort((p,q)=>p.data<q.data?-1:(p.data>q.data?1:0));
-  return { pts, inicio:meses[0][0]+'-'+String(meses[0][1]).padStart(2,'0')+'-01', fim:_smISO(hoje) };
+  const nomeMes=k=>{ const q=k.split('-'); return SATAUTO_MESES[+q[1]-1]+'/'+q[0].slice(2); };
+  falhos.sort((x,y)=>{ const a2=x.split('-').map(Number), b2=y.split('-').map(Number); return a2[0]-b2[0]||a2[1]-b2[1]; });
+  return { pts, inicio:meses[0][0]+'-'+String(meses[0][1]).padStart(2,'0')+'-01', fim:_smISO(hoje), falhos:falhos.map(nomeMes), motivo };
 }
 
 // 2) Curva: limpeza, grade de 5 dias, suavização e ciclos
@@ -14763,7 +14908,7 @@ async function satAutoAnalisar(){
   Object.keys(S.satAuto.cache).forEach(k=>{ if(k.indexOf(S.tokenAtual+'|')!==0) delete S.satAuto.cache[k]; });
   try{
     prog('Lendo a curva do talhão…');
-    const cur=await _satAutoCarregarCurva(anos,(a,b)=>prog('Lendo a curva do talhão… '+a+'/'+b+' meses'),cancelado);
+    const cur=await _satAutoCarregarCurva(anos,(a,b,txt)=>prog(txt||('Lendo a curva do talhão… '+a+'/'+b+' meses')),cancelado);
     if(cancelado()||!cur) return;
     const curva=_satAutoCurva(cur.pts);
     _satAutoNomear(curva.ciclos, regiao);
@@ -14786,7 +14931,7 @@ async function satAutoAnalisar(){
     if(cancelado()) return;
     const g=_satZonasAutoExtrair(base.comp.gr, indice), areaHa=_satZonasAutoAreaHa();
     if(!(areaHa>0)) throw new Error('Não consegui calcular a área do perímetro.');
-    const an={ token:S.tokenAtual, g, leit:null, curva, ciclos:curva.ciclos, indice, regiao, anos, areaHa, periodo:[cur.inicio,cur.fim] };
+    const an={ token:S.tokenAtual, g, leit:null, curva, ciclos:curva.ciclos, indice, regiao, anos, areaHa, periodo:[cur.inicio,cur.fim], falhos:cur.falhos||[], motivoFalha:cur.motivo||'' };
     an.leit=_satAutoLeitura(g); an.amostra=_satAutoAmostra(an.leit);
     curva.ciclos.forEach(c=>{ if(c.comp) _satAutoPrepararCicloAn(an,c); });
     _satAutoAplicarEscolhas(an);
@@ -14799,7 +14944,7 @@ async function satAutoAnalisar(){
     _satAutoRecalcular();
     const nS=curva.ciclos.filter(c=>c.tipo==='S'&&!c.emCurso).length, nF=curva.ciclos.filter(c=>c.tipo==='F'&&!c.emCurso).length, nC=curva.ciclos.filter(c=>c.tipo==='C').length;
     const reg=SATAUTO_REGIOES[regiao]||SATAUTO_REGIOES.co;
-    prog(nS+' '+(reg.safra?'safra':'ciclo')+(nS===1?'':'s')+(reg.safra?' · '+nF+' '+reg.rot2.toLowerCase()+(nF===1?'':'s'):'')+' · '+nC+' cobertura'+(nC===1?'':'s')+' no período. Revise os ciclos e clique em “Gerar prévia”.');
+    prog(nS+' '+(reg.safra?'safra':'ciclo')+(nS===1?'':'s')+(reg.safra?' · '+nF+' '+reg.rot2.toLowerCase()+(nF===1?'':'s'):'')+' · '+nC+' cobertura'+(nC===1?'':'s')+' no período'+(an.falhos.length?' ('+an.falhos.length+(an.falhos.length===1?' mês sem leitura':' meses sem leitura')+')':'')+'. Revise os ciclos e clique em “Gerar prévia”.');
   }catch(e){
     if(!cancelado()){ console.warn('[satAuto]',e); if(st) st.textContent=String((e&&e.message)||e).slice(0,260); }
   }finally{
@@ -14918,6 +15063,9 @@ function _satAutoCartao(c, mw, mh){
 function _satAutoRender(){
   const box=document.getElementById('satz-auto-res'); if(!box) return;
   const an=S.satAuto.analise, r=S.satAuto.comb;
+  // modal compacto (quase quadrado) até haver resultado; com mapa e ciclos, mais largo
+  const cx=document.getElementById('satz-auto-caixa');
+  if(cx&&((document.getElementById('satz-auto-modo')||{}).value)==='auto') cx.style.width=(an&&an.token===S.tokenAtual&&r)?'min(880px,94vw)':'min(640px,94vw)';
   if(!an||an.token!==S.tokenAtual||!r){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='flex';
   const reg=SATAUTO_REGIOES[an.regiao]||SATAUTO_REGIOES.co;
@@ -14975,7 +15123,9 @@ function _satAutoRender(){
     +chip('#cfe6b8',reg.safra?'Safra':'Ciclo')+(reg.safra?chip('#fbdcae',reg.rot2):'')+chip('#e3e4df','Cobertura')
     +'<span style="display:flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:50%;background:#474a43;"></span>Imagem limpa</span>'
     +'<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;border-top:1.5px dashed #8a8d84;"></span>Pico mínimo de cultura (0,45)</span></span></div>';
-  h+='<div style="border:1px solid var(--border);border-radius:10px;padding:6px 6px 0;background:#fff;margin-top:6px;">'+_satAutoCurvaSVG(an)+'</div></div>';
+  h+='<div style="border:1px solid var(--border);border-radius:10px;padding:6px 6px 0;background:#fff;margin-top:6px;">'+_satAutoCurvaSVG(an)+'</div>';
+  if(an.falhos&&an.falhos.length) h+='<div style="font-size:11px;line-height:1.45;background:#fdf3e1;color:#7a4a00;border-radius:8px;padding:7px 10px;margin-top:6px;">'+_smEsc(an.falhos.length+(an.falhos.length===1?' mês não foi lido':' meses não foram lidos')+' ('+an.falhos.slice(0,8).join(', ')+(an.falhos.length>8?'…':'')+')'+(an.motivoFalha?': '+an.motivoFalha:'')+'. A curva pode ter lacunas nesses meses; “Analisar de novo” busca só eles.')+'</div>';
+  h+='</div>';
   // ciclos
   const total=an.ciclos.filter(c=>!c.emCurso&&c.tipo!=='C').length;
   h+='<div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;"><span style="font-size:13px;font-weight:700;">Ciclos da composição</span><span style="font-size:11px;color:var(--muted);">'+r.n+' usado'+(r.n===1?'':'s')+' de '+total+(total===1?' ciclo':' ciclos')+' de cultura · clique no ciclo para tirar ou incluir</span></div>';
@@ -15091,11 +15241,13 @@ async function _satAutoGerarPrevia(){
         </div>
         <div id="satz-auto-auto" style="display:none;flex-direction:column;gap:14px;">
           <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.</div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
-            <div style="flex:1 1 140px;min-width:0;"><label for="satz-auto-anos" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">PERÍODO</label><select id="satz-auto-anos" onchange="satAutoOpcaoMudou('anos')"><option value="3">Últimos 3 anos</option><option value="4" selected>Últimos 4 anos</option><option value="5">Últimos 5 anos</option></select></div>
-            <div style="flex:1 1 90px;min-width:0;"><label for="satz-auto-indice" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÍNDICE</label><select id="satz-auto-indice" onchange="satAutoOpcaoMudou('indice')"><option value="evi">EVI</option><option value="ndmi">NDMI</option></select></div>
-            <div style="flex:1 1 130px;min-width:0;"><label for="satz-auto-areamin" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÁREA MÍNIMA DA MANCHA (HA)</label><input id="satz-auto-areamin" type="number" min="0.5" max="50" step="0.5" value="2" style="width:100%;background:var(--panel);border:1.5px solid var(--border);color:var(--ink);border-radius:8px;padding:9px 11px;font-size:12px;"></div>
-            <div style="flex:2 1 220px;min-width:0;"><label for="satz-auto-regiao" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">CALENDÁRIO DA REGIÃO</label><select id="satz-auto-regiao" onchange="satAutoOpcaoMudou('regiao')"></select></div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;">
+            <div style="min-width:0;"><label for="satz-auto-anos" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">PERÍODO</label><select id="satz-auto-anos" onchange="satAutoOpcaoMudou('anos')"><option value="3">Últimos 3 anos</option><option value="4" selected>Últimos 4 anos</option><option value="5">Últimos 5 anos</option></select></div>
+            <div style="min-width:0;"><label for="satz-auto-indice" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÍNDICE</label><select id="satz-auto-indice" onchange="satAutoOpcaoMudou('indice')"><option value="evi">EVI</option><option value="ndmi">NDMI</option></select></div>
+            <div style="min-width:0;"><label for="satz-auto-areamin" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÁREA MÍNIMA DA MANCHA (HA)</label><input id="satz-auto-areamin" type="number" min="0.5" max="50" step="0.5" value="2" style="width:100%;box-sizing:border-box;background:var(--panel);border:1.5px solid var(--border);color:var(--ink);border-radius:8px;padding:8px 11px;font-size:11px;outline:none;"></div>
+            <div style="min-width:0;"><label for="satz-auto-regiao" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">CALENDÁRIO DA REGIÃO</label><select id="satz-auto-regiao" onchange="satAutoOpcaoMudou('regiao')"></select></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
             <button type="button" id="satz-auto-analisar" class="mbtn go" onclick="satAutoAnalisar()" style="padding:10px 16px;">Analisar safras</button>
           </div>
           <div id="satz-auto-res" style="display:none;flex-direction:column;gap:14px;"></div>
