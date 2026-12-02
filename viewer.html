@@ -331,6 +331,14 @@ body.mode-coleta #painel-coleta{display:block!important;}
 /* ── modo Satélite (índices Sentinel-2) ── */
 #sec-sat-src,#sec-sat-idx,#sec-sat-app,#sec-sat-leg,#sec-sat-zonas,#sec-sat-pontos,#sec-sat-coletas,#sec-sat-exportar{display:none;}
 body.mode-sat #sec-sat-src,body.mode-sat #sec-sat-idx,body.mode-sat #sec-sat-app,body.mode-sat #sec-sat-leg,body.mode-sat #sec-sat-zonas,body.mode-sat #sec-sat-pontos,body.mode-sat #sec-sat-coletas,body.mode-sat #sec-sat-exportar{display:block;}
+/* Estatística das zonas (aba Satélite) */
+.sat-estat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.sat-estat-card{background:var(--panel);border-radius:8px;padding:7px 9px;min-width:0;}
+.sat-estat-card .k{display:block;font-size:10px;font-weight:600;color:var(--muted);}
+.sat-estat-card b{display:block;font-size:15px;line-height:1.35;color:var(--ink);font-variant-numeric:tabular-nums;}
+.sat-estat-card .z{display:block;font-size:10.5px;font-weight:600;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sat-estat-fonte{font-size:10.5px;color:var(--muted);margin-top:6px;}
+.sat-estat-vazio{font-size:11px;color:var(--muted);line-height:1.5;}
 body.mode-sat #sec-depth,body.mode-sat #sec-nut-add,body.mode-sat #sec-join,body.mode-sat #sec-viz,
 body.mode-sat #sec-pal,body.mode-sat #sec-app,body.mode-sat #sec-leg,body.mode-sat #sec-stat,
 body.mode-sat #sec-pdf,body.mode-sat #sec-upload-geo,body.mode-sat #sec-upload-csv,
@@ -1142,14 +1150,13 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
   </div>
 
   <div class="sec" id="sec-sat-leg">
-    <div class="sec-label"><span class="txt"><span class="sec-num"></span>Legenda</span></div>
-    <!-- FIX 7: a legenda visual (cores + valores) foi movida para uma camada
-         flutuante ESMAECIDA sobre o mapa (canto inferior esquerdo — estilo
-         OneSoil). Aqui na sidebar sobra só a atribuição da fonte de dados. -->
+    <div class="sec-label"><span class="txt"><span class="sec-num"></span>Estatística</span></div>
+    <!-- FIX 7: a legenda visual (cores + valores) fica numa camada flutuante
+         ESMAECIDA sobre o mapa (canto inferior esquerdo — estilo OneSoil).
+         Aqui ficam os números das zonas (_satzEstatAtualizar) e a atribuição
+         da fonte de dados. -->
     <div id="sat-legenda" style="display:none;"></div>
-    <div style="font-size:11px;color:var(--muted);line-height:1.5;">
-      A escala de cores aparece sobre o mapa (canto inferior esquerdo).
-    </div>
+    <div id="sat-estat"><div class="sat-estat-vazio">Nenhuma zona definida neste talhão.</div></div>
     <div style="font-size:10px;color:var(--muted);line-height:1.45;margin-top:10px;padding-top:8px;border-top:1px solid var(--sand2)">
       Contém dados Copernicus Sentinel modificados.<br>Fonte: ESA / Copernicus Data Space Ecosystem.
     </div>
@@ -7136,6 +7143,7 @@ function _satValoresValidos(gr, bandaIdx, mask){
 // nenhuma biblioteca de geometria (sem turf: só contorno, não união).
 function _satZonasDesenhar(){
   _satZonasLimpar();
+  _satzEstatAtualizar();
   // FIX (rótulos duplicados): no modo de edição quem manda na tela são as
   // camadas editáveis (S.satZonas.grupo/labelGrupo). Desenhar a sobreposição
   // oficial por cima delas cria um segundo contorno e um segundo rótulo para
@@ -9319,6 +9327,280 @@ function _satZonasProximoNumero(){
   return String(maior+1);
 }
 
+// ── Numeração das zonas por proximidade ──
+// Ordena as zonas num caminho contínuo: a zona seguinte encosta na anterior
+// sempre que possível (a 1 vizinha da 2, a 2 vizinha da 3…), sem saltos.
+//  1) Divisas: mede quanto do contorno de cada zona corre junto ao contorno de
+//     outra (até 1 m de distância). Divisa de 6 m ou mais (10% da largura
+//     típica das zonas, nas zonas grandes) = vizinhas; encostar só na quina
+//     não conta.
+//  2) Partes do talhão: grupos de zonas que se tocam (fresta de até 2,5 m).
+//     Cada parte é numerada inteira antes da próxima. A 1ª é a que tem a zona
+//     mais a noroeste; as seguintes, a mais próxima de onde a anterior terminou.
+//  3) Caminho em cada parte: anda sempre para uma vizinha ainda sem número,
+//     preferindo seguir na mesma direção e a mais perto. Antes de cada passo
+//     confere se ele deixaria um grupo de zonas sem número isolado (o que
+//     obrigaria um salto depois) e evita esse passo quando há outra opção.
+//     Sem vizinha livre, salta para a zona livre mais próxima (de preferência
+//     uma que ainda encosta na quina).
+//  4) Testa alguns inícios no canto noroeste (ou perto do fim da parte
+//     anterior) e fica com o caminho de menos saltos. Se todos têm salto, tenta
+//     desfazê-los invertendo trechos ou mudando zonas de lugar no caminho.
+//  5) Com a ordem atual (editor): se ela tinha poucos saltos (só os da edição)
+//     e, depois do mesmo reparo, não tem mais saltos que a ordem nova e mantém
+//     cada parte numa sequência só, fica com ela — uma edição pequena muda só
+//     os números em volta, não o talhão todo.
+// Recebe as geometrias (Polygon/MultiPolygon, lon/lat) e, opcionalmente, a
+// ordem atual (índices); devolve os índices na ordem da numeração.
+function _satzOrdemProximidade(geoms, atual){
+  const n=(geoms||[]).length; if(!n) return []; if(n===1) return [0];
+  const polysDe=g=>!g?[]:(g.type==='Polygon'?[g.coordinates]:(g.type==='MultiPolygon'?g.coordinates:[]));
+  let lon0=0, lat0=0, nv=0;
+  geoms.forEach(g=>polysDe(g).forEach(p=>((p&&p[0])||[]).forEach(c=>{ lon0+=c[0]; lat0+=c[1]; nv++; })));
+  if(!nv) return geoms.map((g,i)=>i);
+  lon0/=nv; lat0/=nv;
+  const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
+  // centro (de área) de cada zona e lista de lados [x1,y1,x2,y2,zona], em metros
+  const cen=[], areas=[], lados=[];
+  geoms.forEach((g,i)=>{
+    let A=0, Mx=0, My=0, sx=0, sy=0, m=0;
+    polysDe(g).forEach(p=>(p||[]).forEach((r,ri)=>{
+      if(!r||r.length<2) return;
+      let a=0, cx=0, cy=0;
+      for(let k=0;k<r.length-1;k++){
+        const x1=(r[k][0]-lon0)*kx, y1=(r[k][1]-lat0)*ky, x2=(r[k+1][0]-lon0)*kx, y2=(r[k+1][1]-lat0)*ky, cr=x1*y2-x2*y1;
+        a+=cr; cx+=(x1+x2)*cr; cy+=(y1+y2)*cr; sx+=x1; sy+=y1; m++;
+        if(x1!==x2||y1!==y2) lados.push([x1,y1,x2,y2,i]);
+      }
+      const s=(ri===0?1:-1)*(a<0?-1:1);
+      A+=(ri===0?1:-1)*Math.abs(a)/2; Mx+=s*cx/6; My+=s*cy/6;
+    }));
+    cen[i]=(A>1e-6)?[Mx/A,My/A]:(m?[sx/m,sy/m]:[0,0]); areas[i]=Math.max(0,A);
+  });
+  // divisas: amostra o contorno a cada ~2 m e procura lados de outras zonas por perto
+  // divisa mínima: 6 m ou 10% da largura típica de uma zona (o que for maior)
+  const aOrd=areas.slice().sort((a,b)=>a-b), TOL=1, TOLP=2.5, PASSO=2, G=25, TOL2=TOL*TOL, TOLP2=TOLP*TOLP;
+  const MIN_DIV=Math.max(6,0.1*Math.sqrt(aOrd[aOrd.length>>1]||0));
+  const grade=new Map(), cel=(gx,gy)=>gx*1e6+gy;
+  lados.forEach((s,si)=>{
+    const ax=Math.floor((Math.min(s[0],s[2])-TOLP)/G), bx=Math.floor((Math.max(s[0],s[2])+TOLP)/G);
+    const ay=Math.floor((Math.min(s[1],s[3])-TOLP)/G), by=Math.floor((Math.max(s[1],s[3])+TOLP)/G);
+    for(let gx=ax;gx<=bx;gx++) for(let gy=ay;gy<=by;gy++){ const k=cel(gx,gy); let l=grade.get(k); if(!l){ l=[]; grade.set(k,l); } l.push(si); }
+  });
+  const d2Lado=(px,py,o)=>{
+    const dx=o[2]-o[0], dy=o[3]-o[1], L2=dx*dx+dy*dy;
+    let t=L2>0?((px-o[0])*dx+(py-o[1])*dy)/L2:0; t=t<0?0:(t>1?1:t);
+    const qx=o[0]+t*dx-px, qy=o[1]+t*dy-py; return qx*qx+qy*qy;
+  };
+  const div=geoms.map(()=>new Map()), perto=geoms.map(()=>new Set()), vistos=[];
+  lados.forEach(s=>{
+    const i=s[4], dx=s[2]-s[0], dy=s[3]-s[1], L=Math.hypot(dx,dy), q=Math.max(1,Math.ceil(L/PASSO)), w=L/q;
+    for(let t=0;t<q;t++){
+      const f=(t+0.5)/q, px=s[0]+dx*f, py=s[1]+dy*f;
+      const lst=grade.get(cel(Math.floor(px/G),Math.floor(py/G))); if(!lst) continue;
+      vistos.length=0;
+      for(let u=0;u<lst.length;u++){
+        const o=lados[lst[u]], j=o[4];
+        if(j===i || vistos.indexOf(j)>=0) continue;
+        const d2=d2Lado(px,py,o); if(d2>TOLP2) continue;
+        vistos.push(j); perto[i].add(j); perto[j].add(i);
+        if(d2<=TOL2) div[i].set(j,(div[i].get(j)||0)+w);
+      }
+    }
+  });
+  const viz=geoms.map(()=>[]);
+  for(let i=0;i<n;i++) div[i].forEach((li,j)=>{ if(j>i && Math.min(li,div[j].get(i)||0)>=MIN_DIV){ viz[i].push(j); viz[j].push(i); } });
+  // partes do talhão: zonas que se tocam (mesmo só na quina, ou com fresta de
+  // até 2,5 m) ficam na mesma parte
+  const parte=new Int32Array(n).fill(-1), partes=[];
+  for(let i=0;i<n;i++){
+    if(parte[i]>=0) continue;
+    const id=partes.length, lst=[i]; parte[i]=id;
+    for(let k=0;k<lst.length;k++) perto[lst[k]].forEach(j=>{ if(parte[j]<0){ parte[j]=id; lst.push(j); } });
+    partes.push(lst);
+  }
+  const dist=(a,b)=>Math.hypot(cen[a][0]-cen[b][0],cen[a][1]-cen[b][1]);
+  const ehViz=(a,b)=>viz[a].indexOf(b)>=0;
+  const livre=new Uint8Array(n), marca=new Int32Array(n); let carimbo=0;
+  // quantos grupos de zonas livres ficariam sem saída se o caminho fosse para c
+  const isolaria=(c,comp)=>{
+    livre[c]=0; carimbo++;
+    let grupos=0, tocados=0;
+    for(const s of comp){
+      if(!livre[s] || marca[s]===carimbo) continue;
+      grupos++; let toca=false; const fila=[s]; marca[s]=carimbo;
+      for(let k=0;k<fila.length;k++){
+        const v=fila[k]; if(!toca && ehViz(v,c)) toca=true;
+        viz[v].forEach(j=>{ if(livre[j] && marca[j]!==carimbo){ marca[j]=carimbo; fila.push(j); } });
+      }
+      if(toca) tocados++;
+    }
+    livre[c]=1;
+    return grupos-(tocados?1:0);
+  };
+  const PESO_DIR=0.6;
+  const caminhar=(comp,ini,h,PESO_GRAU)=>{
+    comp.forEach(i=>{ livre[i]=1; });
+    let cur=ini, hx=h[0], hy=h[1], saltos=0, dSaltos=0, resta=comp.length-1;
+    const ordem=[ini]; livre[ini]=0;
+    while(resta>0){
+      const cand=viz[cur].filter(j=>livre[j]);
+      let prox=-1;
+      if(cand.length){
+        let mPen=Infinity, mSc=Infinity;
+        cand.forEach(c=>{
+          const pen=cand.length>1?isolaria(c,comp):0;
+          const dx=cen[c][0]-cen[cur][0], dy=cen[c][1]-cen[cur][1], d=Math.hypot(dx,dy)||1e-6;
+          let g=0; if(PESO_GRAU) viz[c].forEach(k=>{ if(livre[k] && k!==c) g++; });
+          const sc=d*(1+PESO_DIR*(1-(dx*hx+dy*hy)/d))*(1+PESO_GRAU*g);
+          if(pen<mPen || (pen===mPen && sc<mSc)){ mPen=pen; mSc=sc; prox=c; }
+        });
+      }else{
+        let mSc=Infinity;
+        comp.forEach(j=>{
+          if(!livre[j]) return;
+          let g=0; viz[j].forEach(k=>{ if(livre[k]) g++; });
+          // prefere uma zona que ainda encosta (na quina) e a ponta de um grupo
+          const sc=dist(cur,j)*(perto[cur].has(j)?0.5:1)*(g<=1?1:1.5);
+          if(sc<mSc){ mSc=sc; prox=j; }
+        });
+        saltos++; dSaltos+=dist(cur,prox);
+      }
+      const dx=cen[prox][0]-cen[cur][0], dy=cen[prox][1]-cen[cur][1], d=Math.hypot(dx,dy);
+      if(d>1e-6){ hx=dx/d; hy=dy/d; }
+      livre[prox]=0; ordem.push(prox); cur=prox; resta--;
+    }
+    return { ordem, saltos, dSaltos };
+  };
+  const contar=ordem=>{ let saltos=0, dSaltos=0; for(let k=1;k<ordem.length;k++) if(!ehViz(ordem[k-1],ordem[k])){ saltos++; dSaltos+=dist(ordem[k-1],ordem[k]); } return { ordem, saltos, dSaltos }; };
+  const reparar=(ordem0,tam)=>{
+    const ordem=ordem0.slice();
+    // desfaz saltos sem mexer no início do caminho, com duas jogadas:
+    //  a) mudar uma zona (ou um trecho inteiro entre saltos) para um ponto do
+    //     caminho onde ela encaixa entre duas vizinhas, ou para o fim;
+    //  b) inverter um trecho (o mais curto), quando as duas novas ligações são
+    //     divisas.
+    // Cada jogada só é feita se diminuir o número de saltos; a mudança (a) vem
+    // antes porque mexe em menos números.
+    const Jn=(x,y)=>(x===undefined||y===undefined||ehViz(x,y))?0:1;
+    const inverter=()=>{
+      const L=ordem.length;
+      for(let k=0;k<L-1;k++){
+        if(ehViz(ordem[k],ordem[k+1])) continue;
+        let a=-1, b=-1;                // trecho [a..b] a inverter (o mais curto)
+        for(let m=k+2;m<L;m++){        // liga p[k]–p[m] e p[k+1]–p[m+1]
+          if(ehViz(ordem[k],ordem[m]) && (m===L-1 || ehViz(ordem[k+1],ordem[m+1]))){ a=k+1; b=m; break; }
+        }
+        for(let m=k-1;m>=1;m--){       // liga p[m-1]–p[k] e p[m]–p[k+1]
+          if(k-m>=(a<0?Infinity:b-a)) break;
+          if(ehViz(ordem[m-1],ordem[k]) && ehViz(ordem[m],ordem[k+1])){ a=m; b=k; break; }
+        }
+        if(a>=0){ const t=ordem.slice(a,b+1).reverse(); ordem.splice(a,t.length,...t); return true; }
+      }
+      return false;
+    };
+    const mudar=()=>{
+      const L=ordem.length, trechos=[];
+      for(let i=1;i<L;i++) trechos.push([i,i]);
+      for(let k=0,a=0;k<L;k++){ if(k===L-1 || !ehViz(ordem[k],ordem[k+1])){ if(a>0 && k>a) trechos.push([a,k]); a=k+1; } }
+      for(const [i,r] of trechos){
+        const f=ordem[i], l=ordem[r], p=ordem[i-1], q=ordem[r+1], tira=Jn(p,q)-Jn(p,f)-Jn(l,q);
+        // entre os lugares que diminuem os saltos, o mais perto do trecho
+        let melhor=null;
+        for(let j=0;j<L;j++){
+          if(j>=i-1 && j<=r) continue;
+          const x=ordem[j], y=ordem[j+1], base=tira-Jn(x,y);
+          [[f,l,false],[l,f,true]].forEach(([a,b,inv])=>{
+            if(inv && i===r) return;
+            const d=base+Jn(x,a)+Jn(b,y); if(d>=0) return;
+            const perto=dist(x,a)+(y===undefined?0:dist(b,y));
+            if(!melhor || d<melhor.d || (d===melhor.d && perto<melhor.perto)) melhor={ d, perto, j, inv };
+          });
+        }
+        if(!melhor) continue;
+        const seg=ordem.slice(i,r+1); if(melhor.inv) seg.reverse();
+        const resto=ordem.slice(0,i).concat(ordem.slice(r+1)), xi=melhor.j<i?melhor.j:melhor.j-(r-i+1);
+        resto.splice(xi+1,0,...seg); ordem.length=0; resto.forEach(v=>ordem.push(v));
+        return true;
+      }
+      return false;
+    };
+    for(let volta=0; volta<tam && (mudar() || inverter()); volta++);
+    return contar(ordem);
+  };
+  const RUMOS=[[1,0],[0,-1]];   // leste e sul
+  const GRAUS=[0,0.25,1];   // peso de preferir zonas com menos vizinhas livres
+  const noroeste=comp=>{
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    comp.forEach(i=>{ x0=Math.min(x0,cen[i][0]); x1=Math.max(x1,cen[i][0]); y0=Math.min(y0,cen[i][1]); y1=Math.max(y1,cen[i][1]); });
+    const w=Math.max(1,x1-x0), h=Math.max(1,y1-y0);
+    return i=>(cen[i][1]-y0)/h-(cen[i][0]-x0)/w;
+  };
+  // ordem das partes: 1ª a que tem a zona mais a noroeste do talhão
+  const nwTudo=noroeste(geoms.map((g,i)=>i));
+  const restantes=partes.slice(), saida=[];
+  let fim=-1;
+  while(restantes.length){
+    let pi=0;
+    if(fim<0){ let m=-Infinity; restantes.forEach((p,k)=>p.forEach(i=>{ const v=nwTudo(i); if(v>m){ m=v; pi=k; } })); }
+    else{ let m=Infinity; restantes.forEach((p,k)=>p.forEach(i=>{ const v=dist(fim,i); if(v<m){ m=v; pi=k; } })); }
+    const comp=restantes.splice(pi,1)[0];
+    if(comp.length===1){ saida.push(comp[0]); fim=comp[0]; continue; }
+    const nw=noroeste(comp);
+    const inicios=comp.slice().sort((a,b)=>fim<0?(nw(b)-nw(a)):(dist(fim,a)-dist(fim,b))).slice(0,6);
+    // tentativas na ordem de preferência; a 1ª sem salto já é a escolhida.
+    // Se todas têm salto, as duas melhores passam pelo reparo.
+    const chave=(r,t)=>[r.saltos, Math.round(r.dSaltos/25), t];
+    const menor=(a,b)=>{ for(let k=0;k<a.length;k++){ if(a[k]!==b[k]) return a[k]<b[k]; } return false; };
+    const tent=[];
+    busca: for(let ri=0;ri<inicios.length;ri++) for(let gi=0;gi<GRAUS.length;gi++) for(let hi=0;hi<RUMOS.length;hi++){
+      const r=caminhar(comp,inicios[ri],RUMOS[hi],GRAUS[gi]); r.t=tent.length; tent.push(r);
+      if(!r.saltos) break busca;
+    }
+    tent.sort((a,b)=>menor(chave(a,a.t),chave(b,b.t))?-1:1);
+    let melhor=tent[0];
+    if(melhor.saltos){
+      tent.slice(0,2).forEach(r=>{ const x=reparar(r.ordem,comp.length); x.t=r.t; if(menor(chave(x,x.t),chave(melhor,melhor.t))) melhor=x; });
+    }
+    comp.forEach(i=>{ livre[i]=0; });
+    melhor.ordem.forEach(i=>saida.push(i));
+    fim=melhor.ordem[melhor.ordem.length-1];
+  }
+  // (ordem atual já bagunçada — muitos saltos antes do reparo — é refeita
+  // inteira; com até 3 zonas também, para a 1 ficar no noroeste)
+  if(n>3 && atual && atual.length===n && new Set(atual).size===n && atual.every(i=>i>=0 && i<n)){
+    const nova=contar(saida), bruta=contar(atual);
+    if(bruta.saltos<=nova.saltos+Math.max(3,Math.ceil(0.1*n))){
+      const velha=reparar(atual,n), vistas=new Set();
+      let partesOk=true, ant=-1;
+      velha.ordem.forEach(i=>{ if(parte[i]!==ant){ if(vistas.has(parte[i])) partesOk=false; vistas.add(parte[i]); ant=parte[i]; } });
+      if(partesOk && velha.saltos<=nova.saltos) return velha.ordem;
+    }
+  }
+  return saida;
+}
+
+// nome puramente numérico ("7") — o mesmo critério de _satZonasProximoNumero
+function _satzNomeNumerico(nome){ const t=String(nome==null?'':nome).trim(), n=Number(t); return t!=='' && Number.isInteger(n) && String(n)===t; }
+// Renumera as zonas do editor depois de criar, cortar, unir, excluir ou editar
+// uma zona: 1, 2, 3… sem faltar nem repetir número, na ordem por proximidade.
+// Parte da ordem atual (só os números em volta da edição mudam) quando ela
+// continua sem saltos. Zonas com nome de texto ("Baixada") e a zona sem ID
+// ficam como estão.
+function _satzRenumerar(){
+  const its=S.satZonas.itens.filter(it=>!it.semId && _satzNomeNumerico(it.nome));
+  if(!its.length) return false;
+  // ordem atual: pelo número (empate: a que já estava antes na lista)
+  const atual=its.map((it,i)=>i).sort((a,b)=>(Number(its[a].nome)-Number(its[b].nome))||(a-b));
+  let ordem=null;
+  try{ ordem=_satzOrdemProximidade(its.map(it=>_satzGeometryDeLayer(it.layer)), atual); }
+  catch(e){ console.warn('[satZonas] ordem por proximidade falhou; mantém a ordem atual:', e); }
+  if(!ordem || ordem.length!==its.length || new Set(ordem).size!==its.length) ordem=atual;
+  let mudou=false;
+  ordem.forEach((k,pos)=>{ const nome=String(pos+1); if(its[k].nome!==nome){ its[k].nome=nome; mudou=true; } });
+  return mudou;
+}
+
 // carrega as zonas OFICIAIS já salvas (S.geoData — vem do upload manual ou
 // de um save anterior deste mesmo módulo) como itens EDITÁVEIS no desenho.
 // MultiPolygon vira uma zona por parte, cada uma com numeração SEQUENCIAL
@@ -9445,6 +9727,7 @@ function satZonasIniciar(){
     }
   }
 
+  _satzEstatAtualizar();   // a estatística passa a contar as zonas do editor
   if(!S.sat || !S.sat.overlay){
     const bmBtn=document.querySelector('.basemap-float .base-btn[data-base="satelite"]');
     if(bmBtn && !bmBtn.classList.contains('active')){ toast('Dica: toque em "🛰 Satélite" no canto do mapa pra usar imagem real como referência.','ok',5000); }
@@ -9582,6 +9865,7 @@ function _satzPerimetroComoZonaInicial(){
     });
   });
   if(!S.satZonas.itens.length){ S.satZonas.historico.pop(); return false; }
+  _satzRenumerar();
   _satZonasReferenciaEsconder();
   renderSatzLista();
   return true;
@@ -9670,6 +9954,7 @@ function _satZonasAplicarAnel(anelLayer){
     novaLayer._satzId = alvo.id;
     alvo.layer = novaLayer;
     _satZonasAnexarEventos(alvo);
+    _satzRenumerar();
     renderSatzLista();
     toast('Anel de exclusão criado na zona '+alvo.nome+'.','ok');
   }catch(err){
@@ -9807,6 +10092,7 @@ function _satZonasAoCriar(e){
   _satZonasAnexarEventos(item);
   _satZonasReferenciaEsconder(); // a partir da 1ª zona real, o contorno de referência não faz mais falta
   const dica=document.getElementById('satz-dica-editar'); if(dica) dica.style.display='block';
+  _satzRenumerar();
   renderSatzLista();
 }
 
@@ -9922,9 +10208,10 @@ function satZonasMesclarSelecionadas(){
     S.satZonas.itens.push(novoItem);
     _satZonasAnexarEventos(novoItem);
     S.satZonas.selecionados.clear();
+    _satzRenumerar();
     renderSatzLista();
     _satZonasAtualizarSelecaoVisual();
-    toast(alvos.length+' zonas mescladas em "'+base.nome+'".','ok');
+    toast(alvos.length+' zonas mescladas em "'+novoItem.nome+'".','ok');
   }catch(err){
     S.satZonas.historico.pop(); // desfaz o empilhamento, já que a ação não completou
     console.warn('[satZonas] falha ao mesclar:', err);
@@ -10153,7 +10440,40 @@ function _satZonasAtualizarTooltip(item){
   return ha;
 }
 
+// Seção "Estatística" da aba Satélite: total de zonas, área média, menor e
+// maior zona (com o rótulo). Durante a edição conta as zonas do editor (ainda
+// não salvas); fora dela, as zonas oficiais.
+function _satzEstatAtualizar(){
+  const box=document.getElementById('sat-estat'); if(!box) return;
+  const zonas=[], editando=!!(S.satZonas && S.satZonas.ativo);
+  try{
+    if(editando){
+      S.satZonas.itens.forEach(it=>{ let ha=0; try{ ha=_polyHa(_satzGeometryDeLayer(it.layer)); }catch(e){} if(ha>0) zonas.push({ rot:it.semId?'sem ID':String(it.nome==null?'':it.nome).trim(), ha }); });
+    }else if(S.geoData && S.geoData.features && S.geoData.features.length){
+      const fs=S.geoData.features.filter(f=>f && f.geometry);
+      const fields=S.geoFields||Object.keys((fs[0]&&fs[0].properties)||{});
+      const campoZona=fs.length?_pickZoneField(fields, _amostraProps(fs,8)):null;
+      fs.forEach(f=>{ const ha=_polyHa(f.geometry); if(ha>0) zonas.push({ rot:campoZona?String((f.properties||{})[campoZona]??'').trim():'', ha }); });
+    }
+  }catch(e){ console.warn('[sat] estatística das zonas:', e); }
+  if(!zonas.length){
+    box.innerHTML='<div class="sat-estat-vazio">'+(editando?'Nenhuma zona no editor.':'Nenhuma zona definida neste talhão.')+'</div>';
+    return;
+  }
+  let menor=zonas[0], maior=zonas[0], soma=0;
+  zonas.forEach(z=>{ soma+=z.ha; if(z.ha<menor.ha) menor=z; if(z.ha>maior.ha) maior=z; });
+  const rot=z=>_smEsc('Zona '+(z.rot||'—'));
+  const card=(k,v,z)=>'<div class="sat-estat-card"><span class="k">'+k+'</span><b>'+v+'</b>'+(z?'<span class="z" title="'+rot(z)+'">'+rot(z)+'</span>':'')+'</div>';
+  box.innerHTML='<div class="sat-estat-grid">'+
+      card('Total de Zonas', String(zonas.length))+
+      card('Média (ha)', (soma/zonas.length).toFixed(2))+
+      card('Menor (ha)', menor.ha.toFixed(2), menor)+
+      card('Maior (ha)', maior.ha.toFixed(2), maior)+
+    '</div>'+(editando?'<div class="sat-estat-fonte">Zonas em edição — ainda não salvas.</div>':'');
+}
+
 function renderSatzLista(){
+  _satzEstatAtualizar();
   const box=document.getElementById('satz-lista');
   const vazio=document.getElementById('satz-vazio');
   const btnSalvar=document.getElementById('btn-satz-salvar');
@@ -10261,6 +10581,9 @@ function satZonasEditarToggle(id){
     it.layer.editing.disable();
     it.layer.off('edit', _satZonasAoEditarVertice);
     S.satZonas.editandoId=null;
+    let geoDepois=null; try{ geoDepois=JSON.stringify(_satzGeometryDeLayer(it.layer)); }catch(e){}
+    if(it._geoAntesEdicao!=null && geoDepois!==it._geoAntesEdicao) _satzRenumerar();   // a forma mudou
+    delete it._geoAntesEdicao;
   }else{
     if(S.satZonas.editandoId) satZonasEditarToggle(S.satZonas.editandoId); // só uma zona em edição por vez
     if(S.satZonas.drawer){ S.satZonas.drawer.disable(); S.satZonas.drawer=null; }
@@ -10269,6 +10592,7 @@ function satZonasEditarToggle(id){
     // edição (do ✎ até o 💾) conta como UMA ação pro botão Reverter, não
     // um passo por pixel arrastado (senão o histórico ficaria inútil).
     _satZonasEmpilharHistorico();
+    try{ it._geoAntesEdicao=JSON.stringify(_satzGeometryDeLayer(it.layer)); }catch(e){}
     it.layer.editing.enable();
     it.layer.on('edit', _satZonasAoEditarVertice);
     S.satZonas.editandoId=id;
@@ -10285,6 +10609,7 @@ function satZonasExcluirUma(id){
   if(it.labelMarker && S.satZonas.labelGrupo) S.satZonas.labelGrupo.removeLayer(it.labelMarker);
   S.satZonas.selecionados.delete(id);
   S.satZonas.itens = S.satZonas.itens.filter(i=>i.id!==id);
+  _satzRenumerar();
   renderSatzLista();
 }
 
@@ -10367,6 +10692,7 @@ function _satZonasAplicarCorte(linhaLayer){
       });
     });
     if(!cortouAlgo){ S.satZonas.historico.pop(); toast('A linha tocou a zona, mas não separou em duas partes — nada foi cortado.','wrn'); return; }
+    _satzRenumerar();
     renderSatzLista();
     toast('Corte aplicado.','ok');
   }catch(err){
@@ -13992,6 +14318,7 @@ async function _perimetroPersistir(gj){
   S.satZonasAuto.perimetroSujo=false;
   if(S.linkData)S.linkData.perimetro_geojson=p;
   if(p){_perimetroSincronizarZonasSemId(p);if(S.geoData)S.geoData=_perimetroSincronizarZonaUnica(S.geoData,p);}
+  _satzEstatAtualizar();
   S.sat._mask=null;S.sat._maskKey=null;S.satCal._statsCache={};
   if(S.satZonas&&!S.satZonas.itens.length&&!(S.geoData&&S.geoData.features&&S.geoData.features.length))S.satZonas._importTentado=false;
   let aviso=null;
@@ -14635,46 +14962,15 @@ function _satZonasAutoExtrair(gr,idx){
   const latM=(gr.ymin+gr.ymax)/2,cellM=Math.min(px*111320*Math.cos(latM*Math.PI/180),py*110540);
   return{w,h,values,inside,valid,core,weights,erode:(cellM<=12?2:(cellM<=25?1:0)),xmin:gr.xmin,ymax:gr.ymax,px,py};
 }
-// Numeração sequencial por vizinhança: cada zona seguinte compartilha divisa
-// com a anterior sempre que possível; sem vizinho livre, salta para a zona
-// mais próxima que faz divisa com alguma já numerada (menor salto possível).
+// Numeração das zonas automáticas: a mesma ordem por proximidade usada na
+// renumeração do editor (_satzOrdemProximidade).
 function _satZonasOrdemVizinhanca(feats){
-  const n=feats.length; if(n<2) return feats.slice();
-  const key=c=>c[0].toFixed(7)+','+c[1].toFixed(7);
-  const viz=feats.map(()=>new Set()), dono=new Map(), bb=[], cen=[];
-  feats.forEach((f,i)=>{
-    const g=f.geometry, polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
-    const vs=new Set(); polys.forEach(p=>p.forEach(r=>r.forEach(c=>vs.add(key(c)))));
-    const comum=new Map(); // divisa = 2+ vértices em comum (toque só na quina não conta)
-    vs.forEach(k=>{ const l=dono.get(k); if(l){ l.forEach(j=>comum.set(j,(comum.get(j)||0)+1)); l.push(i); } else dono.set(k,[i]); });
-    comum.forEach((q,j)=>{ if(q>=2){ viz[i].add(j); viz[j].add(i); } });
-    try{ bb[i]=turf.bbox(f); }catch(e){ bb[i]=null; }
-    try{ cen[i]=turf.pointOnFeature(f).geometry.coordinates; }catch(e){ cen[i]=[0,0]; }
-  });
-  // complemento: divisas sem vértices coincidentes (após o recorte)
-  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
-    if(viz[i].has(j)||!bb[i]||!bb[j]) continue;
-    const a=bb[i], b=bb[j]; if(a[0]>b[2]||b[0]>a[2]||a[1]>b[3]||b[1]>a[3]) continue;
-    try{ const x=turf.intersect(turf.buffer(feats[i],0.5,{units:'meters'}),feats[j]); if(x&&turf.area(x)>1){ viz[i].add(j); viz[j].add(i); } }catch(e){}
-  }
-  const d2=(i,j)=>{ const dx=(cen[i][0]-cen[j][0])*Math.cos(cen[i][1]*Math.PI/180), dy=cen[i][1]-cen[j][1]; return dx*dx+dy*dy; };
-  const livres=i=>{ let c=0; viz[i].forEach(j=>{ if(!usado[j]) c++; }); return c; };
-  const usado=new Array(n).fill(false), seq=[];
-  // início: zona mais a noroeste
-  let cur=0; for(let i=1;i<n;i++){ if((cen[i][1]-cen[i][0])>(cen[cur][1]-cen[cur][0])) cur=i; }
-  while(true){
-    usado[cur]=true; seq.push(cur); if(seq.length===n) break;
-    let cand=[...viz[cur]].filter(j=>!usado[j]), prox=-1;
-    if(cand.length){
-      // Warnsdorff: prefere o vizinho com menos saídas livres (evita becos); empate pela distância
-      cand.sort((a,b)=>(livres(a)-livres(b))||(d2(cur,a)-d2(cur,b))); prox=cand[0];
-    }else{
-      let best=Infinity;
-      for(let j=0;j<n;j++){ if(usado[j]) continue; const front=[...viz[j]].some(k=>usado[k]); const d=d2(cur,j)*(front?1:4); if(d<best){ best=d; prox=j; } }
-    }
-    cur=prox;
-  }
-  return seq.map(i=>feats[i]);
+  if(!feats || feats.length<2) return (feats||[]).slice();
+  let ordem=null;
+  try{ ordem=_satzOrdemProximidade(feats.map(f=>f.geometry)); }
+  catch(e){ console.warn('[satZonas] ordem por proximidade falhou:', e); }
+  if(!ordem || ordem.length!==feats.length || new Set(ordem).size!==feats.length) return feats.slice();
+  return ordem.map(i=>feats[i]);
 }
 // Recorta as zonas pelo perímetro. Quando o recorte deixa pedaços soltos de
 // uma zona, o maior continua sendo a zona; os outros (lascas de borda) são
@@ -14898,7 +15194,7 @@ function satZonasAutoAceitar(){
     return s;
   });
   S.satZonas._estudoAuto=r.estudo||null; S.satZonas._estudoAutoTok=S.tokenAtual;   // vai junto no arquivo de classes ao salvar (só deste talhão)
-  _satZonasAplicarSnapshot(snap);S.satZonas._importTentado=true;_satZonasReferenciaEsconder();_satZonasPerimetroOcultarRotulo();
+  _satZonasAplicarSnapshot(snap);if(_satzRenumerar())renderSatzLista();S.satZonas._importTentado=true;_satZonasReferenciaEsconder();_satZonasPerimetroOcultarRotulo();
   _satZonasAutoLimparPreview();const m=document.getElementById('satz-auto-modal');if(m)m.style.display='none';
   toast(snap.length+' zonas carregadas para revisão. Nada foi salvo ainda.','ok',6000);
 }
