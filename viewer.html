@@ -9163,7 +9163,7 @@ function _satzAplicarClassesSalvas(itens){
     if(!c) return;
     _satzClasseCopiar(c, it);
     it.cor=_satzCorItem(it);
-    try{ it.layer.setStyle && it.layer.setStyle({ color:it.cor, weight:2, fillColor:it.cor, fillOpacity:0.28 }); }catch(e){}
+    try{ it.layer.setStyle && it.layer.setStyle(_satzEstiloZona(it.cor)); }catch(e){}
     n++;
   });
   return n;
@@ -9353,7 +9353,7 @@ function _satZonasCarregarDeGeoData(){
       S.satZonas.grupo.addLayer(layer);
       S.satZonas.seq++;
       const cor=SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
-      layer.setStyle && layer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
+      layer.setStyle && layer.setStyle(_satzEstiloZona(cor));
       // Nome: se é peça única, usa o nome original salvo. Se é MultiPolygon
       // dividido em várias peças, primeira peça mantém o nome original,
       // demais recebem o PRÓXIMO número sequencial (não mais 22a/22b/22c).
@@ -9486,7 +9486,7 @@ function _satZonasAplicarSnapshot(snap){
       if(!layer) return;
       S.satZonas.grupo.addLayer(layer);
       S.satZonas.seq++;
-      layer.setStyle && layer.setStyle({ color:s.cor, weight:2, fillColor:s.cor, fillOpacity:0.28 });
+      layer.setStyle && layer.setStyle(_satzEstiloZona(s.cor));
       const item=_satzClasseCopiar(s,{ id:'z'+S.satZonas.seq, nome:s.nome, cor:s.cor, semId:!!s.semId, layer });
       layer._satzId=item.id;
       S.satZonas.itens.push(item);
@@ -9576,7 +9576,7 @@ function _satzPerimetroComoZonaInicial(){
       if(!layer) return;
       S.satZonas.grupo.addLayer(layer); S.satZonas.seq++;
       const cor=SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
-      layer.setStyle && layer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
+      layer.setStyle && layer.setStyle(_satzEstiloZona(cor));
       const item={ id:'z'+S.satZonas.seq, nome:_satZonasProximoNumero(), cor, layer };
       layer._satzId=item.id; S.satZonas.itens.push(item); _satZonasAnexarEventos(item);
     });
@@ -9664,7 +9664,7 @@ function _satZonasAplicarAnel(anelLayer){
     // substitui a geometria da zona pela versão com buraco
     try{ const lg=_satzLimparGeom(resultado.geometry); if(lg.geom) resultado.geometry=lg.geom; }catch(eL){}
     const novaLayer = L.geoJSON(resultado.geometry).getLayers()[0];
-    novaLayer.setStyle && novaLayer.setStyle({ color:alvo.cor, weight:2, fillColor:alvo.cor, fillOpacity:0.28 });
+    novaLayer.setStyle && novaLayer.setStyle(_satzEstiloZona(alvo.cor));
     S.satZonas.grupo.removeLayer(alvo.layer);
     S.satZonas.grupo.addLayer(novaLayer);
     novaLayer._satzId = alvo.id;
@@ -9767,7 +9767,7 @@ function _satZonasAoCriar(e){
           }
           // Primeira peça: substitui a layer da zona existente (mantém nome/cor).
           const primeiraLayer = L.geoJSON(pecas[0]).getLayers()[0];
-          primeiraLayer.setStyle && primeiraLayer.setStyle({ color:it.cor, weight:2, fillColor:it.cor, fillOpacity:0.28 });
+          primeiraLayer.setStyle && primeiraLayer.setStyle(_satzEstiloZona(it.cor));
           S.satZonas.grupo.removeLayer(it.layer);
           S.satZonas.grupo.addLayer(primeiraLayer);
           primeiraLayer._satzId = it.id;
@@ -9780,7 +9780,7 @@ function _satZonasAoCriar(e){
             // peça de zona com classe de vigor herda a classe (e a cor dela)
             const corExtra = it.classe ? _satzCorItem(it) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
             const extraLayer = L.geoJSON(pecas[p]).getLayers()[0];
-            extraLayer.setStyle && extraLayer.setStyle({ color:corExtra, weight:2, fillColor:corExtra, fillOpacity:0.28 });
+            extraLayer.setStyle && extraLayer.setStyle(_satzEstiloZona(corExtra));
             S.satZonas.grupo.addLayer(extraLayer);
             const extraItem = _satzClasseCopiar(it, { id:'z'+S.satZonas.seq, nome:_satZonasProximoNumero(), cor:corExtra, layer:extraLayer });
             extraLayer._satzId = extraItem.id;
@@ -9800,7 +9800,7 @@ function _satZonasAoCriar(e){
   S.satZonas.grupo.addLayer(layer);
   S.satZonas.seq++;
   const cor=SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
-  layer.setStyle && layer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
+  layer.setStyle && layer.setStyle(_satzEstiloZona(cor));
   const item={ id:'z'+S.satZonas.seq, nome:_satZonasProximoNumero(), cor, layer };
   layer._satzId=item.id;
   S.satZonas.itens.push(item);
@@ -9831,13 +9831,13 @@ function _satZonasAnexarEventos(item){
   });
   // hover leve, igual ao resto do app (Nutrientes já faz isso; aqui não tinha)
   item.layer.on('mouseover', function(){ if(!S.satZonas.selecionados.has(item.id)) this.setStyle({ weight:3.5 }); this.bringToFront(); });
-  item.layer.on('mouseout', function(){ if(!S.satZonas.selecionados.has(item.id)) this.setStyle({ weight:2 }); });
+  item.layer.on('mouseout', function(){ if(!S.satZonas.selecionados.has(item.id)) this.setStyle({ weight:SATZ_TRACO }); });
 }
 
 function _satZonasAtualizarSelecaoVisual(){
   S.satZonas.itens.forEach(it=>{
     const sel=S.satZonas.selecionados.has(it.id);
-    it.layer.setStyle && it.layer.setStyle({ color:sel?'#111':it.cor, weight:sel?4:2, dashArray:sel?'5,4':null, fillColor:it.cor, fillOpacity:0.28 });
+    it.layer.setStyle && it.layer.setStyle(sel?_satzEstiloSelecionada():_satzEstiloZona(it.cor));
   });
   const btn=document.getElementById('btn-satz-mesclar');
   if(btn){
@@ -9914,7 +9914,7 @@ function satZonasMesclarSelecionadas(){
     const novaLayer=L.geoJSON(uniao.geometry).getLayers()[0];
     S.satZonas.grupo.addLayer(novaLayer);
     S.satZonas.seq++;
-    novaLayer.setStyle && novaLayer.setStyle({ color:base.cor, weight:2, fillColor:base.cor, fillOpacity:0.28 });
+    novaLayer.setStyle && novaLayer.setStyle(_satzEstiloZona(base.cor));
     const novoItem={ id:'z'+S.satZonas.seq, nome:base.nome, cor:base.cor, layer:novaLayer };
     // a zona mesclada só mantém a classe de vigor se todas tinham a mesma
     if(alvos.every(a=>a.classe && a.classe===base.classe && a.classeK===base.classeK && a.classeIdx===base.classeIdx)) _satzClasseCopiar(base, novoItem);
@@ -9943,6 +9943,15 @@ function _satzGeometryDeLayer(layer){
 // Remove buracos internos (rings >=1) do Polygon/MultiPolygon e, para MultiPolygon,
 // mantém APENAS a peça principal se as demais tiverem <1% da maior. Aceita e retorna
 // Feature (com .geometry) — para compatibilidade com o resultado do turf.buffer/union.
+// ── Estilo das zonas no editor ────────────────────────────────────────────────
+// Contorno preto e fundo transparente (como as zonas oficiais no mapa): a imagem
+// do satélite fica visível para trabalhar. O fundo continua "clicável" (opacidade
+// zero, não "sem preenchimento"), para selecionar e editar clicando dentro.
+// A classe de cada zona continua na lista (quadrado e selo).
+const SATZ_TRACO=1.8;
+function _satzEstiloZona(cor){ return { color:'#141612', weight:SATZ_TRACO, opacity:0.95, dashArray:null, fill:true, fillColor:cor||'#141612', fillOpacity:0 }; }
+function _satzEstiloSelecionada(){ return { color:'#1f6fd6', weight:3.5, opacity:1, dashArray:'6,4', fill:true, fillColor:'#1f6fd6', fillOpacity:0.14 }; }
+
 // ── Rótulos no modo de edição ─────────────────────────────────────────────────
 // Uma opção só para as zonas oficiais e as em edição (S.sat.mostrarLabels):
 // o botão da barra do editor e o "Mostrar rótulos das zonas" do painel.
@@ -10348,7 +10357,7 @@ function _satZonasAplicarCorte(linhaLayer){
         S.satZonas.seq++;
         // zona com classe de vigor: as peças herdam a classe (e a cor dela)
         const cor=it.classe ? _satzCorItem(it) : SATZ_CORES[(S.satZonas.seq-1)%SATZ_CORES.length];
-        novaLayer.setStyle && novaLayer.setStyle({ color:cor, weight:2, fillColor:cor, fillOpacity:0.28 });
+        novaLayer.setStyle && novaLayer.setStyle(_satzEstiloZona(cor));
         // a "zona sem ID" (perímetro carregado como zona) não tem nome: as peças ganham número
         const nome = (i===0 && !it.semId && it.nome) ? it.nome : _satZonasProximoNumero();
         const novoItem=_satzClasseCopiar(it, { id:'z'+S.satZonas.seq, nome, cor, layer:novaLayer });
@@ -15663,8 +15672,6 @@ function _satAutoPintar(cv, g, tipo, dados, zonas, amp, marcas){
       polys.forEach(p=>p.forEach(ring=>{ ring.forEach((c,k)=>{ const q=P(c); if(k) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); }); ctx.closePath(); }));
       if(tipo==='zonas'){ ctx.fillStyle=_satzCorClasse(f.properties.classe); ctx.fill('evenodd'); }
       ctx.stroke(); });
-    ctx.font='bold 11px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
-    zonas.features.forEach(f=>{ try{ const q=P(turf.pointOnFeature(f).geometry.coordinates); ctx.fillStyle='rgba(255,255,255,.88)'; ctx.fillRect(q[0]-10,q[1]-7,20,14); ctx.fillStyle='#24271f'; ctx.fillText(String(f.properties.ZG),q[0],q[1]); }catch(e){} });
   }
 }
 function _satAutoCurvaSVG(an){
