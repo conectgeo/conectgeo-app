@@ -14111,7 +14111,9 @@ function _cgCarreadores(val,leit,inside,w,h,cellM){
     if(bk>=0){R[i]=100*best/med;A[i]=bk;rs.push(R[i]);}}
   if(rs.length<50)return null;
   rs.sort((a,b)=>a-b);const rm=rs[rs.length>>1],dev=rs.map(r=>Math.abs(r-rm)).sort((a,b)=>a-b),mad=1.4826*dev[dev.length>>1];
-  const T1=Math.max(8,rm+6*mad),T2=Math.max(5,rm+3.5*mad);
+  // limiares: um trecho precisa ter algum ponto ≥ 5% abaixo das faixas vizinhas
+  // (e acima do ruído da imagem); a partir dele, segue enquanto ficar ≥ 3% abaixo
+  const T1=Math.max(5,rm+4.5*mad),T2=Math.max(3,rm+2.5*mad);
   // histerese: trechos de resposta média que tocam um ponto de resposta forte
   const fraco=new Uint8Array(n);for(let i=0;i<n;i++)if(R[i]>=T2)fraco[i]=1;
   const comp=new Int32Array(n).fill(-1),B=new Uint8Array(n);let trechos=0,pxTot=0,kmTot=0;
@@ -14119,6 +14121,11 @@ function _cgCarreadores(val,leit,inside,w,h,cellM){
     for(let qi=0;qi<q.length;qi++){const p=q[qi],px=p%w,py=(p/w)|0;if(R[p]>=T1)forte=true;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=px+dx,yy=py+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(fraco[j]&&comp[j]<0){comp[j]=i0;q.push(j);}}}
     if(!forte||q.length<4)continue;
+    // só o miolo da linha: pixel com pelo menos metade da resposta do trecho
+    // (sem isso, os "ombros" de um carreador forte engordam a faixa marcada)
+    {const rq=q.map(p=>R[p]).sort((a,b)=>a-b),p90=rq[Math.floor(0.9*(rq.length-1))],corte=Math.max(T2,0.5*p90);
+      for(const p of q)if(R[p]<corte)comp[p]=-2;const q2=q.filter(p=>R[p]>=corte);q.length=0;for(const p of q2)q.push(p);}
+    if(q.length<4)continue;
     // comprido e fino: eixo principal ≥ 150 m e pouca área para o tamanho
     let mx=0,my=0;for(const p of q){mx+=p%w;my+=(p/w)|0;}mx/=q.length;my/=q.length;
     let cxx=0,cyy=0,cxy=0;for(const p of q){const ddx=p%w-mx,ddy=((p/w)|0)-my;cxx+=ddx*ddx;cyy+=ddy*ddy;cxy+=ddx*ddy;}
@@ -14528,6 +14535,8 @@ function _cgGerarManchas(d){
       let mudou=false;for(let i=0;i<n;i++){const z=zones[i];if(z>=0&&para[z]>=0){zones[i]=para[z];mudou=true;}}
       if(!mudou)return;}}
   // partes com menos de (2r+1) pixels de largura passam para a mancha vizinha
+  // com carreadores: um pixel só "vota"/é passado para zona do mesmo lado do carreador
+  const vota=(i,j)=>!quadM||quadM[i]<0||quadM[j]===quadM[i];
   function afinar(r){let mudou=false;const er=new Uint8Array(n);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,z=zones[i];if(z<0)continue;let ok=1;
       for(let yy=y-r;yy<=y+r&&ok;yy++)for(let xx=x-r;xx<=x+r;xx++){if(xx<0||xx>=w||yy<0||yy>=h)continue;const j=yy*w+xx;if(!inside[j])continue;if(zones[j]!==z){ok=0;break;}}
@@ -14536,13 +14545,13 @@ function _cgGerarManchas(d){
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,z=zones[i];if(z<0)continue;let fica=0;
       for(let yy=Math.max(0,y-r);yy<=Math.min(h-1,y+r)&&!fica;yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(w-1,x+r);xx++){const j=yy*w+xx;if(er[j]&&zones[j]===z){fica=1;break;}}
       if(fica)continue;
-      const lb=[],ct=[];for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const q=zones[yy*w+xx];if(q<0||q===z)continue;const t=lb.indexOf(q);if(t<0){lb.push(q);ct.push(1);}else ct[t]++;}
+      const lb=[],ct=[];for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const q=zones[yy*w+xx];if(q<0||q===z||!vota(i,yy*w+xx))continue;const t=lb.indexOf(q);if(t<0){lb.push(q);ct.push(1);}else ct[t]++;}
       if(!lb.length)continue;let b=0;for(let t=1;t<lb.length;t++)if(ct[t]>ct[b])b=t;out[i]=lb[b];mudou=true;}
     zones.set(out);return mudou;}
   function suavizar(passes){
     for(let pass=0;pass<passes;pass++){const out=new Int32Array(zones);let ch=0;const lb=[],ct=[];
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,z=zones[i];if(z<0)continue;lb.length=0;ct.length=0;
-        for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const qz=zones[yy*w+xx];if(qz<0)continue;const t=lb.indexOf(qz);if(t<0){lb.push(qz);ct.push(1);}else ct[t]++;}
+        for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){const qz=zones[yy*w+xx];if(qz<0||!vota(i,yy*w+xx))continue;const t=lb.indexOf(qz);if(t<0){lb.push(qz);ct.push(1);}else ct[t]++;}
         const own=ct[lb.indexOf(z)];let bl=z,bc=own;for(let t=0;t<lb.length;t++)if(ct[t]>bc){bc=ct[t];bl=lb[t];}
         if(bl!==z&&bc>=5&&own<=3){out[i]=bl;ch++;}}
       zones.set(out);if(!ch)break;}}
