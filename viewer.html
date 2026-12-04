@@ -221,15 +221,15 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .modal-meta input:focus{border-color:var(--leaf);}
 .modal-meta input.full{grid-column:1/-1;}
 /* opções de logo do relatório de recomendação (escopo próprio) */
-#rec-pdf-modal .rpl-opts,#sat-prev-modal .rpl-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
-#rec-pdf-modal .rpl-opt,#sat-prev-modal .rpl-opt{display:flex;align-items:flex-start;gap:8px;padding:11px 10px;border:1.5px solid var(--border);border-radius:9px;cursor:pointer;transition:.15s;background:var(--panel);}
-#rec-pdf-modal .rpl-opt:hover,#sat-prev-modal .rpl-opt:hover{border-color:var(--leaf);}
-#rec-pdf-modal .rpl-opt.sel,#sat-prev-modal .rpl-opt.sel{border-color:var(--leaf);background:var(--accent3);}
-#rec-pdf-modal .rpl-opt .rd,#sat-prev-modal .rpl-opt .rd{width:16px;height:16px;border-radius:50%;border:2px solid var(--border2);flex-shrink:0;margin-top:1px;transition:.15s;}
-#rec-pdf-modal .rpl-opt.sel .rd,#sat-prev-modal .rpl-opt.sel .rd{border-color:var(--leaf);background:radial-gradient(circle,var(--leaf) 0 4px,transparent 5px);}
-#rec-pdf-modal .rpl-opt .tx,#sat-prev-modal .rpl-opt .tx{display:flex;flex-direction:column;gap:2px;line-height:1.2;}
-#rec-pdf-modal .rpl-opt .tx strong,#sat-prev-modal .rpl-opt .tx strong{font-size:11.5px;color:var(--ink);}
-#rec-pdf-modal .rpl-opt .tx span,#sat-prev-modal .rpl-opt .tx span{font-size:9px;color:var(--muted);}
+#rec-pdf-modal .rpl-opts,#sat-prev-modal .rpl-opts,#cp-rel-modal .rpl-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+#rec-pdf-modal .rpl-opt,#sat-prev-modal .rpl-opt,#cp-rel-modal .rpl-opt{display:flex;align-items:flex-start;gap:8px;padding:11px 10px;border:1.5px solid var(--border);border-radius:9px;cursor:pointer;transition:.15s;background:var(--panel);}
+#rec-pdf-modal .rpl-opt:hover,#sat-prev-modal .rpl-opt:hover,#cp-rel-modal .rpl-opt:hover{border-color:var(--leaf);}
+#rec-pdf-modal .rpl-opt.sel,#sat-prev-modal .rpl-opt.sel,#cp-rel-modal .rpl-opt.sel{border-color:var(--leaf);background:var(--accent3);}
+#rec-pdf-modal .rpl-opt .rd,#sat-prev-modal .rpl-opt .rd,#cp-rel-modal .rpl-opt .rd{width:16px;height:16px;border-radius:50%;border:2px solid var(--border2);flex-shrink:0;margin-top:1px;transition:.15s;}
+#rec-pdf-modal .rpl-opt.sel .rd,#sat-prev-modal .rpl-opt.sel .rd,#cp-rel-modal .rpl-opt.sel .rd{border-color:var(--leaf);background:radial-gradient(circle,var(--leaf) 0 4px,transparent 5px);}
+#rec-pdf-modal .rpl-opt .tx,#sat-prev-modal .rpl-opt .tx,#cp-rel-modal .rpl-opt .tx{display:flex;flex-direction:column;gap:2px;line-height:1.2;}
+#rec-pdf-modal .rpl-opt .tx strong,#sat-prev-modal .rpl-opt .tx strong,#cp-rel-modal .rpl-opt .tx strong{font-size:11.5px;color:var(--ink);}
+#rec-pdf-modal .rpl-opt .tx span,#sat-prev-modal .rpl-opt .tx span,#cp-rel-modal .rpl-opt .tx span{font-size:9px;color:var(--muted);}
 /* tela de conferência do Modelo B (níveis ideais) */
 #mb-grid .mb-head{display:grid;grid-template-columns:1fr 92px 110px;gap:8px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:7px;font-weight:700;}
 #mb-grid .mb-row{display:grid;grid-template-columns:1fr 92px 110px;gap:8px;align-items:center;margin-bottom:7px;}
@@ -465,6 +465,32 @@ body.mode-sat .basemap-float{display:flex;}
 body.mode-sat:not(.mode-cp) #sec-sat-coletas{display:none!important;}
 body.mode-cp #sat-labels-row{display:none!important;}
 body.mode-cp #sec-sat-zonas,body.mode-cp #sec-sat-pontos,body.mode-cp #sec-sat-exportar{display:none!important;}
+body.mode-cp #sec-sat-leg{display:none!important;}   /* v16: a Estatística das zonas é da aba Satélite */
+.sat-mix{margin-top:8px;padding:8px 9px;border:1.5px dashed var(--sand2);border-radius:8px;}
+.sat-mix.on{border-style:solid;border-color:var(--leaf);background:var(--accent3);}
+.sat-mix-tit{font-size:11px;font-weight:700;color:var(--ink);}
+.sat-mix-tit span{font-weight:400;color:var(--muted);}
+.sat-mix-opts{display:flex;gap:12px;margin-top:5px;font-size:12px;}
+.sat-mix-opts label{display:flex;align-items:center;gap:4px;cursor:pointer;}
+.sat-mix-opts input:disabled+*{opacity:.5;}
+.sat-mix-nota{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.4;}
+.sm-indices{display:flex;gap:14px;padding:7px 9px;border:1.5px solid var(--sand2);border-radius:8px;font-size:12.5px;}
+.sm-indices label{display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;}
+.sm-sobre{margin-top:14px;padding-top:10px;border-top:1px solid var(--sand2);font-size:10.5px;color:var(--muted);line-height:1.5;}
+.sm-sobre p{margin:0 0 6px;}
+.sm-sobre b{color:var(--ink);}
+#sec-cp-relatorio{display:none;}
+body.mode-cp #sec-cp-relatorio{display:block;}
+.cprel-cards{display:flex;flex-direction:column;gap:7px;}
+.cprel-card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:9px 11px;border:1.5px solid var(--border);border-radius:9px;background:#fff;cursor:pointer;font-family:inherit;transition:.15s;}
+.cprel-card:hover{border-color:var(--leaf);background:var(--accent3);}
+.cprel-card b{font-size:12.5px;color:var(--ink);}
+.cprel-card span{font-size:10.5px;color:var(--muted);line-height:1.4;}
+.cp-img-ref{align-items:center;gap:6px;font-size:11px;padding:6px 8px;border:1px solid var(--sand2);border-radius:7px;margin-bottom:6px;background:#fff;line-height:1.35;}
+.cp-img-ref svg{width:14px;height:14px;flex-shrink:0;color:var(--accent2);}
+.cp-img-ref>span{flex:1;min-width:0;}
+.cp-img-ref button{flex-shrink:0;padding:3px 7px;border:1.5px solid var(--leaf);border-radius:6px;background:#fff;color:var(--accent2);font-size:10.5px;font-weight:700;cursor:pointer;}
+.cp-img-ref em{flex-shrink:0;font-style:normal;font-size:10px;font-weight:700;color:var(--leaf2);}
 .base-btn{padding:7px 12px;background:transparent;border:1.5px solid transparent;border-radius:7px;font-size:11px;color:var(--muted);cursor:pointer;transition:.15s;font-family:var(--f);white-space:nowrap;}
 .base-btn:hover{color:var(--accent2);}
 .base-btn.active{background:var(--accent3);border-color:var(--leaf);color:var(--accent2);font-weight:700;}
@@ -739,7 +765,7 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <div class="up-zone" id="uz-nut-rel" style="margin-top:8px;display:none;">
       <input type="file" id="f-nut-rel" accept=".tif,.tiff,.zip" multiple>
       <div class="up-icon">🛰</div>
-      <div class="up-text"><div class="up-title">Imagens / perímetro relatório</div><div class="up-sub">.tif (EVI / NDMI / Textura — nomeie o arquivo) · .zip = perímetro</div></div>
+      <div class="up-text"><div class="up-title">Imagens / perímetro relatório</div><div class="up-sub">.tif (EVI / NDVI / NDMI / Textura — nomeie o arquivo) · .zip = perímetro</div></div>
     </div>
     <div id="nut-rel-status" style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4;display:none;"></div>
   </div>
@@ -898,9 +924,20 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <div class="sec-label"><span class="txt"><span class="sec-num"></span>Índice</span></div>
     <div class="ctrl"><select id="sel-sat-idx">
       <option value="evi">EVI — Biomassa</option>
+      <option value="ndvi">NDVI — Vigor da vegetação</option>
       <option value="ndmi">NDMI — Umidade na planta</option>
       <option value="rgb">RGB — Cor natural</option>
+      <option value="mix" hidden disabled>Mescla</option>
     </select></div>
+    <div id="sat-mix" class="sat-mix">
+      <div class="sat-mix-tit">Mesclar índices <span>(média)</span></div>
+      <div class="sat-mix-opts">
+        <label><input type="checkbox" value="evi" onchange="satMixMudou()"> EVI</label>
+        <label><input type="checkbox" value="ndvi" onchange="satMixMudou()"> NDVI</label>
+        <label><input type="checkbox" value="ndmi" onchange="satMixMudou()"> NDMI</label>
+      </div>
+      <div class="sat-mix-nota" id="sat-mix-nota">Marque 2 ou 3 índices para ver a média deles, pixel a pixel.</div>
+    </div>
   </div>
 
   <div class="sec" id="sec-sat-app">
@@ -1082,15 +1119,17 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
       <div class="dl-grupo">
         <div class="dl-titulo">Formato</div>
         <label class="dl-opt"><input type="radio" name="dl-formato" value="jpeg" checked onchange="satDownloadAtualizarUI()"> <span><b>JPEG colorido</b> — imagem pronta, como você vê na tela (com sua saturação)</span></label>
-        <label class="dl-opt"><input type="radio" name="dl-formato" value="geotiff" onchange="satDownloadAtualizarUI()"> <span><b>GeoTIFF bruto</b> — valores originais (EVI/NDMI/reflectância) para QGIS/análise</span></label>
+        <label class="dl-opt"><input type="radio" name="dl-formato" value="geotiff" onchange="satDownloadAtualizarUI()"> <span><b>GeoTIFF bruto</b> — valores originais (EVI/NDVI/NDMI/reflectância) para QGIS/análise</span></label>
       </div>
 
       <div class="dl-grupo" id="dl-grupo-indice">
         <div class="dl-titulo">Índice</div>
         <label class="dl-opt"><input type="radio" name="dl-indice" value="evi" checked> <span id="dl-lbl-evi">EVI — Biomassa</span></label>
+        <label class="dl-opt" id="dl-opt-ndvi"><input type="radio" name="dl-indice" value="ndvi"> <span>NDVI — Vigor da vegetação</span></label>
         <label class="dl-opt" id="dl-opt-ndmi"><input type="radio" name="dl-indice" value="ndmi"> <span>NDMI — Umidade na planta</span></label>
+        <label class="dl-opt" id="dl-opt-mix" style="display:none;"><input type="radio" name="dl-indice" value="mix"> <span id="dl-lbl-mix">Mescla</span></label>
         <label class="dl-opt"><input type="radio" name="dl-indice" value="rgb"> <span>RGB — Cor natural</span></label>
-        <label class="dl-opt"><input type="radio" name="dl-indice" value="todos"> <span id="dl-lbl-todos"><b>Os três</b> (EVI + NDMI + RGB)</span></label>
+        <label class="dl-opt"><input type="radio" name="dl-indice" value="todos"> <span id="dl-lbl-todos"><b>Todos</b> (EVI + NDVI + NDMI + RGB)</span></label>
         <div id="dl-indice-nota" style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.45;"></div>
       </div>
 
@@ -1115,7 +1154,8 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <div id="cp-nova" style="display:none;background:var(--panel);border-radius:8px;padding:9px;margin-bottom:8px;font-size:11px;">
       <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;">
         <label>Nome:</label><input id="cp-nome" placeholder="Foliar R1 – Safra 26/27" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;">
-        <label>Tipo:</label><select id="cp-tipo" style="padding:4px;border:1px solid var(--border);border-radius:5px;"><option value="foliar">Foliar</option><option value="tecido">Tecido</option><option value="pragas">Pragas e doenças</option><option value="outro">Outro</option></select>
+        <label>Tipo:</label><select id="cp-tipo" style="padding:4px;border:1px solid var(--border);border-radius:5px;"><option value="foliar">Foliar</option><option value="solo">Solo</option><option value="nematoide">Nematoide</option><option value="outro">Outro</option></select>
+        <label>Especificação:</label><input id="cp-espec" placeholder="Ex.: pragas e doenças, ferrugem…" title="Opcional — o que será avaliado nesta coleta, conforme a demanda" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;">
         <label>Data:</label><input id="cp-data" type="date" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;">
         <label>Estádio:</label><input id="cp-estadio" placeholder="V6, R1…" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;">
         <label>Cor:</label><input id="cp-cor" type="color" value="#7b3fe4" style="width:48px;height:24px;border:none;">
@@ -1128,6 +1168,7 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     </div>
     <div id="cp-ativa" style="display:none;">
       <div id="cp-resumo" style="font-size:11px;color:var(--muted);margin-bottom:6px;"></div>
+      <div id="cp-img-ref" class="cp-img-ref" style="display:none;"></div>
       <div class="invert-row" style="margin-top:0;"><span class="label">Mostrar esta coleta</span><div class="toggle on" id="cp-mostrar" onclick="cpMostrarToggle()"></div></div>
       <div class="invert-row" id="cp-zonas-row"><span class="label">Mostrar zonas</span><div class="toggle" id="cp-ver-zonas" onclick="cpVerZonasToggle()"></div></div>
       <div class="invert-row" id="cp-rotulos-row"><span class="label">Mostrar rótulos das zonas</span><div class="toggle" id="cp-ver-rotulos" onclick="cpVerRotulosToggle()"></div></div>
@@ -1160,6 +1201,15 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
       <button type="button" onclick="cpSalvar()" style="margin-top:8px;width:100%;padding:10px;border:none;border-radius:9px;background:var(--leaf);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Salvar coletas pontuais</button>
     </div>
     <div id="cp-status" style="font-size:11px;color:var(--muted);margin-top:6px;min-height:14px;">Nenhuma coleta pontual. Clique em "+ Nova coleta".</div>
+  </div>
+
+  <!-- v16: impressão de relatório das Coletas pontuais (modelo Coleta e modelo Prévia) -->
+  <div class="sec" id="sec-cp-relatorio">
+    <div class="sec-label"><span class="txt"><span class="sec-num"></span>Relatório</span></div>
+    <div class="cprel-cards">
+      <button type="button" class="cprel-card" onclick="cpRelAbrir('coleta')"><b>Relatório da coleta</b><span>Página 1: as zonas com os hectares (ou o perímetro inteiro). Página 2: os pontos amostrais com as coordenadas.</span></button>
+      <button type="button" class="cprel-card" onclick="cpRelAbrir('previa')"><b>Prévia do índice</b><span>A imagem de vegetação em tela (EVI, NDVI, NDMI ou mescla) com a legenda — PDF ou imagem.</span></button>
+    </div>
   </div>
 
   <div class="sec" id="sec-sat-leg">
@@ -1428,6 +1478,56 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <div class="modal-foot">
       <button class="mbtn cancel" id="sprev-cancel">Cancelar</button>
       <button class="mbtn go" id="sprev-go">Gerar PDF</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="cp-rel-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="crel-titulo">Relatório da coleta</div>
+      <div class="modal-sub" id="crel-sub">Confira os dados do cabeçalho</div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-meta">
+        <input class="full" type="text" id="crel-produtor" placeholder="Produtor" autocomplete="off">
+        <input class="full" type="text" id="crel-fazenda" placeholder="Fazenda" autocomplete="off">
+        <input class="full" type="text" id="crel-municipio" placeholder="Município" autocomplete="off">
+        <input class="full" type="text" id="crel-resp" placeholder="Responsável Técnico (opcional)" autocomplete="off">
+      </div>
+
+      <span class="mlabel">Formato</span>
+      <div class="rpl-opts" id="crel-fmt-opts">
+        <div class="rpl-opt sel" data-fmt="pdf"><div class="rd"></div><div class="tx"><strong>PDF</strong><span>Páginas A4 para imprimir</span></div></div>
+        <div class="rpl-opt" data-fmt="jpeg"><div class="rd"></div><div class="tx"><strong>Imagem (JPEG)</strong><span>A4 em alta resolução</span></div></div>
+      </div>
+
+      <span class="mlabel">Logotipo do relatório</span>
+      <div class="rpl-opts" id="crel-logo-opts">
+        <div class="rpl-opt sel" data-slogo="cadastrada"><div class="rd"></div><div class="tx"><strong>Logo cadastrada</strong><span>Sua logo do perfil</span></div></div>
+        <div class="rpl-opt" data-slogo="custom"><div class="rd"></div><div class="tx"><strong>Outra logo</strong><span>Enviar imagem</span></div></div>
+        <div class="rpl-opt" data-slogo="none"><div class="rd"></div><div class="tx"><strong>Sem logo</strong><span>Cabeçalho limpo</span></div></div>
+      </div>
+      <div class="custom-logo-row" id="crel-custom-row" style="display:none;">
+        <input type="file" id="crel-custom-file" accept="image/png,image/jpeg,image/webp">
+        <div class="custom-logo-btn" id="crel-custom-btn">📁 Escolher imagem da logo…</div>
+        <img id="crel-custom-preview" style="display:none;">
+      </div>
+
+      <span class="mlabel">No mapa</span>
+      <div id="crel-opts-coleta">
+        <label class="sprev-chk"><input type="checkbox" id="crel-rotulos" checked> Rótulos das zonas (número e hectares)</label>
+        <label class="sprev-chk"><input type="checkbox" id="crel-fundo-idx"> Imagem do índice no fundo dos mapas</label>
+        <label class="sprev-chk"><input type="checkbox" id="crel-coords" checked> Tabela com as coordenadas das amostras</label>
+      </div>
+      <div id="crel-opts-previa">
+        <label class="sprev-chk"><input type="checkbox" id="crel-contorno" checked> Contorno das zonas (ou do perímetro)</label>
+        <label class="sprev-chk"><input type="checkbox" id="crel-pontos"> Pontos e micro zonas da coleta</label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="mbtn cancel" id="crel-cancel">Cancelar</button>
+      <button class="mbtn go" id="crel-go">Gerar PDF</button>
     </div>
   </div>
 </div>
@@ -1908,10 +2008,21 @@ const SAT_PAL = {
   ndmi: ['#f01b1e','#f6990d','#f7f4b0','#8fd18a','#3498db'],  // termina em azul (água)
   // FIX-113: índice composto das composições "Média de Safras" (EVI + NDMI).
   // Mesma rampa do EVI (vermelho→verde): é um índice de vigor, não de umidade.
-  iv:   ['#f01b1e','#f6990d','#f8ff13','#15d922','#19953e']
+  iv:   ['#f01b1e','#f6990d','#f8ff13','#15d922','#19953e'],
+  // v16: NDVI (vigor) usa a mesma rampa do EVI; a mescla de índices também
+  ndvi: ['#f01b1e','#f6990d','#f8ff13','#15d922','#19953e']
 };
 // faixas fixas do modo absoluto (valores típicos de lavoura)
-const SAT_FIXO = { evi:[0.00,0.80], ndmi:[-0.20,0.60], iv:[-0.10,0.60] };
+const SAT_FIXO = { evi:[0.00,0.80], ndmi:[-0.20,0.60], iv:[-0.10,0.60], ndvi:[0.10,0.90] };
+// v16: faixa fixa de uma mescla = média das faixas dos índices mesclados
+function _satFixoDe(tipo){
+  if(SAT_FIXO[tipo]) return SAT_FIXO[tipo];
+  if(String(tipo||'').indexOf('mix:')===0){
+    const fs=String(tipo).slice(4).split('+').map(k=>SAT_FIXO[k]).filter(Boolean);
+    if(fs.length) return [fs.reduce((a,f)=>a+f[0],0)/fs.length, fs.reduce((a,f)=>a+f[1],0)/fs.length];
+  }
+  return SAT_FIXO.evi;
+}
 
 // Saturação 0-100 → percentil de corte 0-10% em cada ponta.
 // 0 = min/máx puro (sem corte) · 20 = 2% (padrão do QGIS) · 100 = 10%
@@ -1923,7 +2034,7 @@ function _satPercentil(saturacao){
 // Limites de cor para um conjunto de valores válidos.
 // valores: array de números já SEM os pixels inválidos (nuvem, fora do talhão).
 function _satLimites(valores, tipo, modo, saturacao){
-  const fixo=SAT_FIXO[tipo]||SAT_FIXO.evi;
+  const fixo=_satFixoDe(tipo);
   if(modo==='absoluto') return fixo.slice();
   const v=(valores||[]).filter(x=>x!=null && isFinite(x)).sort((a,b)=>a-b);
   if(v.length<2) return fixo.slice();
@@ -4933,7 +5044,7 @@ function _renderRelStatus(){
   const el=document.getElementById('nut-rel-status'); if(!el) return;
   const z=(S.modeloB&&S.modeloB.zonas)||{};
   const chips=[];
-  [['evi','EVI'],['ndmi','NDMI'],['textura','Textura']].forEach(t=>{ if(z[t[0]]) chips.push(_relChip(t[1],"_removerRaster('"+t[0]+"')")); });
+  [['evi','EVI'],['ndvi','NDVI'],['ndmi','NDMI'],['textura','Textura']].forEach(t=>{ if(z[t[0]]) chips.push(_relChip(t[1],"_removerRaster('"+t[0]+"')")); });
   if(S.modeloB&&S.modeloB.perimetro) chips.push(_relChip('Perímetro',"_removerPerimetro()"));
   if(!chips.length){ el.innerHTML='<span style="color:var(--muted)">Nada salvo neste talhão ainda.</span>'; return; }
   el.innerHTML='<span style="color:var(--muted)">Salvos neste talhão:</span> '+chips.join('');
@@ -5190,8 +5301,8 @@ async function generateModeloB(idealMap, selKeys, imprimirIndices){
     }
     // página final "Zonas de Manejo" (Biomassa/Umidade/Textura) — só renderiza se houver URLs configuradas E o consultor não desmarcou
     const zonasUrls=(S.modeloB&&S.modeloB.zonas)||{};
-    const _relNomes={evi:'Biomassa', ndmi:'Umidade na Planta', textura:'Textura do Solo'};
-    let zonasItens=(imprimirIndices===false) ? [] : ['evi','ndmi','textura'].map(k=>({key:k, nome:_relNomes[k], url:zonasUrls[k]||''})).filter(z=>z.url);
+    const _relNomes={evi:'Biomassa', ndvi:'Vigor (NDVI)', ndmi:'Umidade na Planta', textura:'Textura do Solo'};
+    let zonasItens=(imprimirIndices===false) ? [] : ['evi','ndvi','ndmi','textura'].map(k=>({key:k, nome:_relNomes[k], url:zonasUrls[k]||''})).filter(z=>z.url);
     // converte cada GeoTIFF colorido em PNG (fora do talhão fica transparente)
     for(const z of zonasItens){
       try{ z.img = await _geotiffToPng(z.url); }
@@ -5211,10 +5322,11 @@ async function generateModeloB(idealMap, selKeys, imprimirIndices){
       // LEGENDAS FIXAS POR TIPO — ajuste as cores/labels para casar com seus GeoTIFFs coloridos
       const legend={
         evi:[['Ótimo','#27ae60'],['Médio','#f1c40f'],['Ruim','#e67e22']],
+        ndvi:[['Ótimo','#27ae60'],['Médio','#f1c40f'],['Ruim','#e67e22']],
         ndmi:[['Ótimo','#3498db'],['Médio','#eef0a8'],['Ruim','#e67e22']],
         textura:[['Mais Argilosa','#a0522d'],['Mais Arenosa','#f5deb3']]
       };
-      const tituloLeg={evi:'Índice de Biomassa',ndmi:'Índice de Água',textura:'Índice de Textura'};
+      const tituloLeg={evi:'Índice de Biomassa',ndvi:'Índice de Vigor (NDVI)',ndmi:'Índice de Água',textura:'Índice de Textura'};
       zonasItens.forEach((z,i)=>{
         const cx=leftOf(i);
         html+='<div style="position:absolute;left:'+cx+'px;top:'+(18+headerH)+'px;width:'+cellW+'px;height:'+(mapTop-(18+headerH))+'px;display:flex;align-items:center;justify-content:center;">'
@@ -6903,6 +7015,8 @@ async function satMediaExecutar(){
   const manual=S.satMedia.datas.slice();
   const inicio=(document.getElementById('sm-inicio')||{}).value||'';
   const fim=(document.getElementById('sm-fim')||{}).value||'';
+  const _smMarcados=[...document.querySelectorAll('#sm-indices input[type=checkbox]')].filter(cb=>cb.checked).map(cb=>cb.value);
+  if(!_smMarcados.length){ if(status) status.textContent='Marque ao menos um índice (EVI, NDVI ou NDMI).'; return; }
   if(!manual.length){
     if(!inicio || !fim){ if(status) status.textContent='Informe data inicial e final (ou marque cenas na pesquisa manual).'; return; }
     if(inicio>fim){ if(status) status.textContent='A data inicial precisa ser anterior à final.'; return; }
@@ -6912,7 +7026,9 @@ async function satMediaExecutar(){
     inicio:inicio||null, fim:fim||null,
     mes_inicio:+(document.getElementById('sm-mes-ini')||{}).value||null,
     mes_fim:+(document.getElementById('sm-mes-fim')||{}).value||null,
-    indice:(document.getElementById('sm-indice')||{}).value||'evi_ndmi',
+    // v16: a composição vem sempre com EVI + NDMI + RGB (indice 'evi'); o NDVI
+    // e a mescla escolhida saem dela aqui no navegador
+    indice:'evi',
     // FIX-113: identificador único da execução. A Edge usa isso no nome do
     // arquivo, então duas médias nunca gravam no MESMO .tif do Storage
     // (era por isso que a 2ª média mostrava a imagem da 1ª).
@@ -6937,7 +7053,7 @@ async function satMediaExecutar(){
     if(!data.raw_url) throw new Error('A função respondeu sem a imagem média (raw_url).');
     S.satMedia.resultado=data;
     satMediaMostrarRelatorio(data);
-    satMediaInjetarCaptura(data, { manual:manual.length>0, indice:corpo.indice });
+    satMediaInjetarCaptura(data, { manual:manual.length>0, indice:corpo.indice, indiceSaida:_satMixChave(_smMarcados), corpo });
     if(status) status.textContent='Imagem média gerada e carregada no mapa.';
   }catch(e){
     console.warn('[satMedia] falha:', e);
@@ -7011,11 +7127,21 @@ function satMediaInjetarCaptura(d, ctx){
   const modo=(ctx&&ctx.manual)?'manual':'automática';
   const idxLabel=((d.indice==='evi')||(ctx&&ctx.indice==='evi'))?'EVI':'IV';
   const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  const rotulo='📊 Média '+idxLabel+(d.periodo?(' '+d.periodo):'')+' · '+modo+(nCenas?(' · '+nCenas+' cenas'):'')+' · '+hora;
+  // v16: a média nova traz EVI, NDVI e NDMI — o rótulo não fixa um índice
+  const _nova=!!(ctx&&ctx.indiceSaida);
+  const rotulo='📊 Média '+(_nova?'de safras':idxLabel)+(d.periodo?(' '+d.periodo):'')+' · '+modo+(nCenas?(' · '+nCenas+' cenas'):'')+' · '+hora;
   let url=String(d.raw_url||'');
   url += (url.indexOf('?')>=0?'&':'?')+'_mv='+Date.now();
   const entrada={ data:(d.data_fim||d.data_captura||_smISO(new Date())), nuvem:null, url:url,
-                  versao:(d.versao||SAT_VERSAO), media:true, rotulo:rotulo, meta:d };
+                  versao:(d.versao||SAT_VERSAO), media:true, rotulo:rotulo, meta:(_nova&&!d.indice)?Object.assign({},d,{indice:ctx.indice}):d };
+  if(_nova){
+    // pedido guardado: a coleta pontual pode refazer esta mesma média depois
+    const cp=ctx.corpo||{};
+    entrada._pedido={ inicio:cp.inicio||null, fim:cp.fim||null, mes_inicio:cp.mes_inicio||null, mes_fim:cp.mes_fim||null,
+      nuvem_max:cp.nuvem_max||30, cobertura_min:cp.cobertura_min||80,
+      datas:(cUsadas&&cUsadas.length)?cUsadas.map(x=>String((x&&x.data)||x)).filter(x=>/^\d{4}-\d{2}-\d{2}/.test(x)):(cp.datas||null) };
+    _satIdxDefinir(ctx.indiceSaida);
+  }
   S.sat.capturas.unshift(entrada);
   // FIX-111: baixa os bytes desta média AGORA, antes que uma próxima execução
   // possa sobrescrever o mesmo arquivo no Storage.
@@ -7311,7 +7437,7 @@ function _satPintarCanvas(gr, idx, modo, saturacao){
     return { canvas:cv, lo:null, hi:null, vals:null };
   }
 
-  const banda=(idx==='ndmi')?1:0;
+  const banda=_satBandaDe(gr, idx);
   const vals=_satValoresValidos(gr, banda, mask);
   const [lo,hi]=_satLimites(vals, idx, modo, saturacao);
   const bV=gr.values[banda], bMask=gr.values[5];
@@ -7334,21 +7460,154 @@ function _satPintarCanvas(gr, idx, modo, saturacao){
   return { canvas:cv, lo, hi, vals };
 }
 
+// ═══ v16: índices EVI · NDVI · NDMI e a mescla (média) de dois ou três ═══
+// O GeoTIFF traz EVI (banda 0), NDMI (banda 1) e a reflectância R/G/B
+// (bandas 2–4). O NDVI não vem pronto: a própria fórmula do EVI,
+// EVI = 2,5·(NIR−R)/(NIR+6R−7,5B+1), devolve o infravermelho (NIR) de cada
+// pixel, e daí NDVI = (NIR−R)/(NIR+R). A mescla é a média simples dos
+// índices marcados, pixel a pixel. Cada banda calculada entra uma única vez
+// no fim de gr.values e o resto do código a lê como uma banda qualquer.
+const SAT_IDX_BASE=['evi','ndvi','ndmi'];
+function _satEhMix(idx){ return String(idx||'').indexOf('mix:')===0; }
+function _satMixChave(lista){ const l=SAT_IDX_BASE.filter(k=>(lista||[]).indexOf(k)>=0); return l.length>=2?('mix:'+l.join('+')):(l[0]||'evi'); }
+function _satMixLista(idx){ const t=String(idx||''); return _satEhMix(t)?t.slice(4).split('+').filter(k=>SAT_IDX_BASE.indexOf(k)>=0):[t]; }
+function _satDerivarNDVI(gr){
+  const E=gr.values[0], R=gr.values[2], B=gr.values[4], w=gr.width, h=gr.height, out=new Array(h);
+  for(let y=0;y<h;y++){
+    const o=new Float32Array(w), le=E&&E[y], lr=R&&R[y], lb=B&&B[y];
+    for(let x=0;x<w;x++){
+      let v=NaN;
+      if(le&&lr&&lb){
+        const e=le[x], r=lr[x], b=lb[x];
+        if(e!=null&&r!=null&&b!=null&&isFinite(e)&&isFinite(r)&&isFinite(b)&&e<2.4){
+          const nir=(2.5*r+e*(6*r-7.5*b+1))/(2.5-e), sm=nir+r;
+          if(nir>-0.05&&nir<1.6&&sm>1e-4) v=Math.max(-1,Math.min(1,(nir-r)/sm));
+        }
+      }
+      o[x]=v;
+    }
+    out[y]=o;
+  }
+  return out;
+}
+function _satBandaMedia(gr, bandas){
+  const w=gr.width, h=gr.height, out=new Array(h), bs=bandas.map(k=>gr.values[k]);
+  for(let y=0;y<h;y++){
+    const o=new Float32Array(w), ls=bs.map(b=>b&&b[y]);
+    for(let x=0;x<w;x++){
+      let soma=0, ok=true;
+      for(let i=0;i<ls.length;i++){ const v=ls[i]?ls[i][x]:NaN; if(v==null||!isFinite(v)){ ok=false; break; } soma+=v; }
+      o[x]=ok?soma/ls.length:NaN;
+    }
+    out[y]=o;
+  }
+  return out;
+}
+// Posição em gr.values da banda que guarda o índice pedido.
+function _satBandaDe(gr, idx){
+  if(idx==='ndmi') return 1;
+  if(idx!=='ndvi' && !_satEhMix(idx)) return 0;                 // evi / iv
+  const reg=gr._bandasV16||(gr._bandasV16={});
+  if(reg[idx]!=null) return reg[idx];
+  let banda;
+  if(idx==='ndvi') banda=_satDerivarNDVI(gr);
+  else{
+    const ls=_satMixLista(idx);
+    if(ls.length<2) return _satBandaDe(gr, ls[0]||'evi');
+    banda=_satBandaMedia(gr, ls.map(k=>_satBandaDe(gr,k)));
+  }
+  reg[idx]=gr.values.length; gr.values.push(banda);
+  return reg[idx];
+}
+// Amostra (até ~60×60 pixels válidos) de uma banda, para os testes abaixo.
+function _satAmostraBanda(gr, k){
+  const b=gr.values[k], v=gr.values[5], out=[]; if(!b) return out;
+  const py=Math.max(1,Math.floor(gr.height/60)), px=Math.max(1,Math.floor(gr.width/60));
+  for(let y=0;y<gr.height;y+=py){ const l=b[y]; if(!l) continue; for(let x=0;x<gr.width;x+=px){ if(v&&v[y]&&v[y][x]!==1) continue; out.push([l[x],y,x]); } }
+  return out;
+}
+// A banda 1 é mesmo um NDMI? (garantia para composições do serviço)
+function _satNdmiOk(gr){
+  if(gr._ndmiOk!=null) return gr._ndmiOk;
+  let ok=false;
+  try{
+    const am=_satAmostraBanda(gr,1), b0=gr.values[0];
+    let n=0, dentro=0, mn=Infinity, mx=-Infinity, dif=0;
+    am.forEach(([z,y,x])=>{ if(z==null||!isFinite(z)) return; n++; if(z>=-1.01&&z<=1.01) dentro++; if(z<mn) mn=z; if(z>mx) mx=z; if(b0&&b0[y]&&b0[y][x]!==z) dif++; });
+    ok = am.length===0 || (n>=5 && dentro>=0.95*n && mx>mn && dif>0);
+  }catch(e){ ok=false; }
+  return (gr._ndmiOk=ok);
+}
+// O NDVI sai coerente desta imagem? (precisa de R e B em reflectância)
+function _satNdviOk(gr){
+  if(gr._ndviOk!=null) return gr._ndviOk;
+  let ok=false;
+  try{
+    if(gr.values[2]&&gr.values[4]){
+      const am=_satAmostraBanda(gr,_satBandaDe(gr,'ndvi'));
+      const val=am.filter(a=>a[0]!=null&&isFinite(a[0])).length;
+      ok = am.length===0 || val>=0.5*am.length;
+    }
+  }catch(e){ ok=false; }
+  return (gr._ndviOk=ok);
+}
+// Média de Safras antiga (banda 0 = IV composto): só o índice dela e o RGB.
+function _satMediaLegada(c){ return !!(c&&c.media&&_satIdxMedia(c)!=='evi'); }
+function _satIdxDisponiveis(c, gr){
+  if(_satMediaLegada(c)) return ['iv'];
+  const l=['evi'];
+  if(!gr || _satNdviOk(gr)) l.push('ndvi');
+  if(!gr || _satNdmiOk(gr)) l.push('ndmi');
+  return l;
+}
+// Índice escolhido na tela (o seletor ou a mescla marcada).
+function _satIdxSelecionado(){ const m=S.sat.mix||[]; return m.length>=2?_satMixChave(m):(S.sat.idx||'evi'); }
+// Define o índice da tela a partir de uma chave ('evi', 'ndvi', 'mix:evi+ndmi'…).
+function _satIdxDefinir(chave){
+  if(!chave) return;
+  if(_satEhMix(chave)) S.sat.mix=_satMixLista(chave);
+  else if(chave==='evi'||chave==='ndvi'||chave==='ndmi'||chave==='rgb'){ S.sat.idx=chave; S.sat.mix=[]; }
+  else return;
+  try{ _satMixUI(); }catch(e){}
+}
+function _satMixUI(){
+  const m=S.sat.mix||[], ativa=m.length>=2, nomes=m.map(k=>k.toUpperCase()).join(' + ');
+  document.querySelectorAll('#sat-mix input[type=checkbox]').forEach(cb=>{ cb.checked=m.indexOf(cb.value)>=0; });
+  const nota=document.getElementById('sat-mix-nota');
+  if(nota) nota.textContent = ativa ? ('O mapa mostra a média de '+nomes+', pixel a pixel.')
+    : (m.length===1 ? 'Marque mais um índice para mesclar.' : 'Marque 2 ou 3 índices para ver a média deles, pixel a pixel.');
+  const box=document.getElementById('sat-mix'); if(box) box.classList.toggle('on', ativa);
+  const sel=document.getElementById('sel-sat-idx'); if(!sel || sel.querySelector('option[value="media"]')) return;
+  const o=sel.querySelector('option[value="mix"]');
+  if(o){ o.hidden=!ativa; o.disabled=!ativa; o.textContent=ativa?('Mescla — '+nomes):'Mescla'; }
+  sel.value = ativa ? 'mix' : (S.sat.idx||'evi');
+}
+function satMixMudou(){
+  S.sat.mix=[...document.querySelectorAll('#sat-mix input[type=checkbox]')].filter(cb=>cb.checked).map(cb=>cb.value);
+  _satMixUI();
+  renderSatelite();
+}
+
 // FIX-113: qual índice REALMENTE está sendo pintado.
 // Numa captura normal quem manda é o seletor "Índice". Numa composição de
 // Média de Safras a banda 0 do GeoTIFF já é o resultado escolhido no modal
 // (EVI médio ou IV composto) — o seletor não se aplica e estava fazendo a
 // imagem e a legenda mostrarem outro índice que não o da média.
+// v16: numa média antiga (IV composto) vale o índice dela; nas demais imagens
+// — datas e médias novas — vale o seletor/mescla, só com os índices que a
+// imagem tem (sem NDMI válido, por exemplo, a mescla segue sem ele).
 function _satIdxEfetivo(c){
-  if(c && c.media){
-    if(c._verRgb) return 'rgb'; // RGB mediano por banda (bandas 2,3,4 do mesmo GeoTIFF)
-    const im=(c.meta&&c.meta.indice)||'';
-    return (im==='evi')?'evi':'iv';
-  }
-  return S.sat.idx;
+  if(_satMediaLegada(c)) return c._verRgb?'rgb':'iv';   // RGB mediano por banda (bandas 2,3,4 do mesmo GeoTIFF)
+  const idx=_satIdxSelecionado();
+  if(idx==='rgb') return 'rgb';
+  const disp=(c&&c._idxDisp)||SAT_IDX_BASE;
+  const ls=_satMixLista(idx).filter(k=>disp.indexOf(k)>=0);
+  if(!ls.length) return 'evi';
+  return ls.length>=2?_satMixChave(ls):ls[0];
 }
 function _satRotuloIdx(idx){
-  return (idx==='evi')?'EVI':(idx==='ndmi'?'NDMI':(idx==='iv'?'IV composto':String(idx||'').toUpperCase()));
+  if(_satEhMix(idx)) return 'Mescla '+_satMixLista(idx).map(k=>k.toUpperCase()).join(' + ');
+  return (idx==='evi')?'EVI':(idx==='ndmi'?'NDMI':(idx==='ndvi'?'NDVI':(idx==='iv'?'IV composto':String(idx||'').toUpperCase())));
 }
 // Esconde o bloco "Índice" quando a imagem exibida é uma média (não há o que
 // escolher) e mostra de volta nas capturas normais.
@@ -7357,14 +7616,26 @@ function _satAplicarUIIndice(c){
   if(sec) sec.style.display='';
   const sel=document.getElementById('sel-sat-idx'); if(!sel) return;
   if(!sel._optsOrig) sel._optsOrig=sel.innerHTML;
-  if(c&&c.media){
-    const im=((c.meta&&c.meta.indice)==='evi')?'Média EVI':'Média IV composto — EVI + NDMI';
-    sel.innerHTML='<option value="media">'+im+'</option><option value="rgb">RGB — Cor natural (média)</option>';
+  const mix=document.getElementById('sat-mix');
+  if(_satMediaLegada(c)){
+    // média antiga: o índice gravado nela (IV composto) ou o RGB
+    sel.innerHTML='<option value="media">Média IV composto (média antiga)</option><option value="rgb">RGB — Cor natural (média)</option>';
     sel.value=c._verRgb?'rgb':'media';
-  }else{
-    if(sel.innerHTML!==sel._optsOrig) sel.innerHTML=sel._optsOrig;
-    sel.value=S.sat.idx;
+    if(mix) mix.style.display='none';
+    return;
   }
+  if(sel.querySelector('option[value="media"]')) sel.innerHTML=sel._optsOrig;
+  if(mix) mix.style.display='';
+  const disp=(c&&c._idxDisp)||SAT_IDX_BASE;
+  SAT_IDX_BASE.forEach(k=>{
+    const o=sel.querySelector('option[value="'+k+'"]'); if(o) o.disabled=disp.indexOf(k)<0;
+    const cb=document.querySelector('#sat-mix input[value="'+k+'"]');
+    if(cb){ cb.disabled=disp.indexOf(k)<0; const lb=cb.closest('label'); if(lb) lb.title=cb.disabled?'Esta imagem não traz este índice':''; }
+  });
+  _satMixUI();
+  const ef=_satIdxEfetivo(c);
+  if(_satEhMix(ef)){ const o=sel.querySelector('option[value="mix"]'); if(o) o.textContent='Mescla — '+_satMixLista(ef).map(k=>k.toUpperCase()).join(' + '); sel.value='mix'; }
+  else sel.value=ef;
 }
 
 async function renderSatelite(){
@@ -7391,6 +7662,7 @@ async function renderSatelite(){
     const gr=await _satRasterDaCaptura(c);
     if(!isFinite(gr.xmin)||!isFinite(gr.ymin)||!isFinite(gr.xmax)||!isFinite(gr.ymax)) throw new Error('GeoTIFF sem georreferenciamento reconhecível.');
 
+    c._idxDisp=_satIdxDisponiveis(c, gr);   // v16: NDVI/NDMI que esta imagem tem
     const _idxEf=_satIdxEfetivo(c);
     S.sat.idxEfetivo=_idxEf;
     _satAplicarUIIndice(c);
@@ -7406,6 +7678,9 @@ async function renderSatelite(){
       c._eviMedio = media(_satValoresValidos(gr,0,mask));
       c._ndmiMedio = media(_satValoresValidos(gr,1,mask));
     }
+    if(c._ndviMedio===undefined && !_satMediaLegada(c)){
+      c._ndviMedio = (c._idxDisp.indexOf('ndvi')>=0) ? media(_satValoresValidos(gr,_satBandaDe(gr,'ndvi'),_satMascaraTalhao(gr))) : null;
+    }
 
     if(_obsoleto()) return; // seleção mudou durante o carregamento
     if(S.sat.overlay){ try{ S.map.removeLayer(S.sat.overlay); }catch(e){} S.sat.overlay=null; }
@@ -7417,11 +7692,13 @@ async function renderSatelite(){
     // marca acesso: reinicia o relógio de 24h da lista para esta captura
     try{ sb.rpc('marcar_sentinel_acesso',{ p_token:S.tokenAtual, p_data:c.data, p_versao:(c.versao||SAT_VERSAO) }); }catch(e){}
     const medias=[];
-    if(c._eviMedio!=null) medias.push('EVI médio '+c._eviMedio.toFixed(2));
-    if(c._ndmiMedio!=null) medias.push('NDMI médio '+c._ndmiMedio.toFixed(2));
+    if(c._eviMedio!=null) medias.push((_satMediaLegada(c)?'IV médio ':'EVI médio ')+c._eviMedio.toFixed(2));
+    if(c._ndviMedio!=null) medias.push('NDVI médio '+c._ndviMedio.toFixed(2));
+    if(c._ndmiMedio!=null && (_satMediaLegada(c) || c._idxDisp.indexOf('ndmi')>=0)) medias.push('NDMI médio '+c._ndmiMedio.toFixed(2));
     if(info){
       info.innerHTML = medias.length ? ('<b>'+medias.join(' · ')+'</b>') : '';
     }
+    try{ _cpImagemAoRenderizar(c, _idxEf); }catch(e){ console.warn('[coletas pontuais] imagem da coleta:', e); }
     // imagem carregada com sucesso -> libera o botão de download e o toggle mostrar/ocultar
     const btnDl=document.getElementById('btn-sat-download'); if(btnDl) btnDl.style.display='';
     // FASE 8: exibe o toggle novo (invert-row) e marca como ON (imagem visível)
@@ -9084,18 +9361,25 @@ function _satDlRotulo(c){
 }
 // Índice da banda 0 de uma imagem de Média de Safras ('evi' ou 'iv').
 function _satIdxMedia(c){ return (c&&c.meta&&c.meta.indice==='evi')?'evi':'iv'; }
-// Opções de índice do download conforme a imagem escolhida: numa média,
-// "EVI" vira o índice da média e o NDMI some (mesmas opções da tela).
+// v16: índices da imagem para o download (sem os que ela não tem)
+function _satDlLista(c){ return _satMediaLegada(c) ? ['iv'] : ((c&&c._idxDisp)||SAT_IDX_BASE).slice(); }
+// Opções de índice do download conforme a imagem escolhida: numa média
+// antiga, "EVI" vira o IV composto dela e os outros índices somem; a mescla
+// em tela aparece como opção própria.
 function _satDownloadAjustarIndices(c){
-  const media=!!(c&&c.media);
+  const legada=_satMediaLegada(c), disp=_satDlLista(c);
   const lblEvi=document.getElementById('dl-lbl-evi');
-  if(lblEvi) lblEvi.textContent = media ? (_satIdxMedia(c)==='evi'?'Média EVI':'Média IV composto — EVI + NDMI') : 'EVI — Biomassa';
+  if(lblEvi) lblEvi.textContent = legada ? 'Média IV composto (média antiga)' : (c&&c.media?'EVI — Biomassa (média)':'EVI — Biomassa');
+  const optNdvi=document.getElementById('dl-opt-ndvi');
+  if(optNdvi) optNdvi.style.display = (!legada && disp.indexOf('ndvi')>=0) ? '' : 'none';
   const optNdmi=document.getElementById('dl-opt-ndmi');
-  if(optNdmi) optNdmi.style.display = media ? 'none' : '';
+  if(optNdmi) optNdmi.style.display = (!legada && disp.indexOf('ndmi')>=0) ? '' : 'none';
+  const ef=_satIdxEfetivo(c), optMix=document.getElementById('dl-opt-mix');
+  if(optMix){ optMix.style.display=(!legada && _satEhMix(ef))?'':'none'; const l=document.getElementById('dl-lbl-mix'); if(l) l.textContent=_satRotuloIdx(ef)+' (a mescla da tela)'; }
   const lblTodos=document.getElementById('dl-lbl-todos');
-  if(lblTodos) lblTodos.innerHTML = media ? '<b>Os dois</b> (índice da média + RGB)' : '<b>Os três</b> (EVI + NDMI + RGB)';
+  if(lblTodos) lblTodos.innerHTML = legada ? '<b>Os dois</b> (índice da média + RGB)' : '<b>Todos</b> ('+disp.map(k=>k.toUpperCase()).join(' + ')+' + RGB)';
   const marcado=document.querySelector('input[name="dl-indice"]:checked');
-  if(media && marcado && marcado.value==='ndmi'){ const r=document.querySelector('input[name="dl-indice"][value="evi"]'); if(r) r.checked=true; }
+  if(marcado && marcado.closest('label') && marcado.closest('label').style.display==='none'){ const r=document.querySelector('input[name="dl-indice"][value="evi"]'); if(r) r.checked=true; }
 }
 function satDownloadTrocarImagem(){
   const sel=document.getElementById('sat-dl-captura');
@@ -9118,7 +9402,7 @@ function satDownloadAbrir(){
   const lbl=document.getElementById('sat-dl-data');
   if(lbl) lbl.textContent=_satDlRotulo(c);
   // índice inicial = o que está em tela (numa média: o índice da média ou RGB)
-  const idxTela = c.media ? (c._verRgb?'rgb':'evi') : (S.sat.idx||'evi');
+  const _ef=_satIdxEfetivo(c), idxTela = (_ef==='iv') ? 'evi' : (_satEhMix(_ef) ? 'mix' : _ef);
   const radioIdx=document.querySelector('input[name="dl-indice"][value="'+idxTela+'"]');
   if(radioIdx) radioIdx.checked=true;
   _satDownloadAjustarIndices(c);
@@ -9281,7 +9565,7 @@ function _satzImagemZonasMeta(){
 function _satzImagemZonasTexto(meta){
   if(!meta) return '';
   const limpo=v=>String(v==null?'':v).replace(/[<>&"]/g,'');
-  if(meta.tipo==='media') return 'Média '+(meta.indice_media==='evi'?'EVI':'IV')+(meta.periodo?(' '+limpo(meta.periodo)):'');
+  if(meta.tipo==='media') return 'Média '+(meta.indice_media==='evi'?_satRotuloIdx(meta.indice||'evi'):'IV')+(meta.periodo?(' '+limpo(meta.periodo)):'');
   return _satRotuloIdx(meta.indice||'evi')+' · '+_satzImagemZonasData(meta);
 }
 function _satzImagemZonasData(meta){
@@ -9347,7 +9631,7 @@ function _satzImagemZonasSelecionar(){
   const k=(S.sat.capturas||[]).findIndex(c=>c&&c.zonasFonte); if(k<0) return false;
   const c=S.sat.capturas[k];
   S.sat.atual=k;
-  if(!c.media && c._indiceZonas){ S.sat.idx=c._indiceZonas; const si=document.getElementById('sel-sat-idx'); if(si && [...si.options].some(o=>o.value===c._indiceZonas)) si.value=c._indiceZonas; }
+  if(c._indiceZonas && !_satMediaLegada(c)) _satIdxDefinir(c._indiceZonas);   // v16: EVI, NDVI, NDMI ou mescla
   const sel=document.getElementById('sel-sat-data'); if(sel) sel.value=String(k);
   return true;
 }
@@ -9375,13 +9659,13 @@ function _satzImagemZonasAvisoUI(){
   const meta=_satzImagemZonasMeta();
   const ic='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 11l3.5-3.5 3 3L11 8l3 3"/></svg>';
   if(nova && nova.cap){
-    const c=nova.cap, txt=c.media?('Média '+((c.meta&&c.meta.indice==='evi')?'EVI':'IV')+((c.meta&&c.meta.periodo)?(' '+c.meta.periodo):'')):(_satRotuloIdx(nova.idx)+' · '+String(c.data||'').split('-').reverse().join('/'));
+    const c=nova.cap, txt=c.media?('Média '+((c.meta&&c.meta.indice==='evi')?_satRotuloIdx(nova.idx||'evi'):'IV')+((c.meta&&c.meta.periodo)?(' '+c.meta.periodo):'')):(_satRotuloIdx(nova.idx)+' · '+String(c.data||'').split('-').reverse().join('/'));
     box.innerHTML=ic+'<span>Imagem desta geração: <b>'+_smEsc(txt)+'</b> — fica guardada ao salvar as zonas.</span>';
     box.style.display='flex'; return;
   }
   if(nova && nova.automatico){ box.style.display='none'; box.innerHTML=''; return; }
   if(!meta){ box.style.display='none'; box.innerHTML=''; return; }
-  const cAtual=(S.sat.capturas||[])[S.sat.atual], vendo=!!(cAtual && cAtual.zonasFonte && S.mapMode==='satelite' && (cAtual.media || !cAtual._indiceZonas || S.sat.idx===cAtual._indiceZonas));
+  const cAtual=(S.sat.capturas||[])[S.sat.atual], vendo=!!(cAtual && cAtual.zonasFonte && S.mapMode==='satelite' && (_satMediaLegada(cAtual) || !cAtual._indiceZonas || _satIdxEfetivo(cAtual)===cAtual._indiceZonas));
   box.innerHTML=ic+'<span>Imagem das zonas: <b>'+_smEsc(_satzImagemZonasTexto(meta))+'</b></span>'
     +(vendo?'<span class="satz-img-fonte-on">em exibição</span>':'<button type="button" onclick="satzImagemZonasVer()">Ver</button>');
   box.style.display='flex';
@@ -11644,7 +11928,7 @@ function satDownloadAtualizarUI(){
   // então NÃO desabilita mais o grupo de índice.
   const nota=document.getElementById('dl-indice-nota');
   if(nota) nota.textContent = ehTiff
-    ? 'Cada índice gera seu próprio GeoTIFF de valores brutos: EVI e NDMI com 1 banda, RGB com 3 bandas de reflectância.'
+    ? 'Cada índice gera seu próprio GeoTIFF de valores brutos: EVI, NDVI, NDMI e mescla com 1 banda, RGB com 3 bandas de reflectância.'
     : '';
 }
 
@@ -11791,7 +12075,8 @@ function _escreverGeoTiffFloat32(flat, width, height, spp, geo){
 // fora do talhão (válido=0) viram NoData, pra não sujar a análise no QGIS.
 const _SAT_BANDA_IDX = { evi:[0], iv:[0], ndmi:[1], rgb:[2,3,4] };
 function _satGerarGeoTiffIndice(gr, idx){
-  const bandas=_SAT_BANDA_IDX[idx];
+  // v16: NDVI e mescla são bandas calculadas (_satBandaDe)
+  const bandas=_SAT_BANDA_IDX[idx] || ((idx==='ndvi'||_satEhMix(idx)) ? [_satBandaDe(gr, idx)] : null);
   if(!bandas) throw new Error('Índice sem banda mapeada: '+idx);
   const w=gr.width, h=gr.height, nb=bandas.length, nd=gr.noDataValue;
   const valido=gr.values[5];
@@ -11825,9 +12110,12 @@ async function satDownloadGerar(){
   const comZonas=(document.querySelector('input[name="dl-zonas"]:checked')||{}).value==='sim';
   // Média de Safras: a banda 0 é o índice da média (EVI ou IV composto) e
   // não há NDMI separado — os arquivos saem com o nome do índice real.
-  const ehMedia=!!c.media, idxMedia=_satIdxMedia(c);
-  const idxReal=ix=> (ehMedia && (ix==='evi'||ix==='ndmi')) ? idxMedia : ix;
-  const listaTodos = ehMedia ? [idxMedia,'rgb'] : ['evi','ndmi','rgb'];
+  // v16: média antiga → o IV dela; 'mix' → a mescla em tela; "todos" = os índices que a imagem tem + RGB
+  const legada=_satMediaLegada(c);
+  const idxReal=ix=> (legada && ix!=='rgb') ? 'iv' : (ix==='mix' ? _satIdxEfetivo(c) : ix);
+  const listaTodos = _satDlLista(c).concat(['rgb']);
+  const tagIdx=ix=>String(ix).replace(/^mix:/,'mescla_').replace(/[^0-9A-Za-z]+/g,'_');
+  const nomeIdx=ix=>(ix==='rgb')?'RGB':_satRotuloIdx(ix);
   const pData=String(c.data).split('-');
   const dataTag=(pData.length===3)?(pData[0]+pData[1]+pData[2])
     :('media_'+String(c.rotulo||c.data).replace(/[^0-9A-Za-z]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40));
@@ -11842,22 +12130,22 @@ async function satDownloadGerar(){
       const listaIdx = (idx==='todos') ? listaTodos : [idxReal(idx)];
 
       if(listaIdx.length===1){
-        status.textContent='Gerando GeoTIFF '+listaIdx[0].toUpperCase()+'…';
+        status.textContent='Gerando GeoTIFF '+nomeIdx(listaIdx[0])+'…';
         const blob=_satGerarGeoTiffIndice(gr, listaIdx[0]);
-        _baixarBlob(blob, 'sentinel_'+dataTag+'_'+listaIdx[0]+'.tif');
-        status.textContent='Pronto! GeoTIFF '+listaIdx[0].toUpperCase()+' baixado.';
+        _baixarBlob(blob, 'sentinel_'+dataTag+'_'+tagIdx(listaIdx[0])+'.tif');
+        status.textContent='Pronto! GeoTIFF '+nomeIdx(listaIdx[0])+' baixado.';
       }else{
         if(typeof JSZip==='undefined') throw new Error('JSZip indisponível para empacotar os três.');
         const zip=new JSZip();
         for(const ix of listaIdx){
-          status.textContent='Gerando GeoTIFF '+ix.toUpperCase()+'…';
+          status.textContent='Gerando GeoTIFF '+nomeIdx(ix)+'…';
           const blob=_satGerarGeoTiffIndice(gr, ix);
-          zip.file('sentinel_'+dataTag+'_'+ix+'.tif', blob);
+          zip.file('sentinel_'+dataTag+'_'+tagIdx(ix)+'.tif', blob);
         }
         status.textContent='Compactando…';
         const zipBlob=await zip.generateAsync({ type:'blob' });
         _baixarBlob(zipBlob, 'sentinel_'+dataTag+'_geotiff_indices.zip');
-        status.textContent='Pronto! Os '+(listaIdx.length===2?'dois':'três')+' GeoTIFFs baixados (.zip).';
+        status.textContent='Pronto! '+listaIdx.length+' GeoTIFFs baixados (.zip).';
       }
       btn.disabled=false; return;
     }
@@ -11871,21 +12159,21 @@ async function satDownloadGerar(){
       if(typeof JSZip==='undefined') throw new Error('JSZip indisponível para empacotar os três.');
       const zip=new JSZip();
       for(const ix of listaTodos){
-        status.textContent='Renderizando '+ix.toUpperCase()+'…';
+        status.textContent='Renderizando '+nomeIdx(ix)+'…';
         const cv=_satCanvasParaDownload(gr, ix, comZonas);
         const blob=await _canvasParaBlob(cv);
-        zip.file('sentinel_'+dataTag+'_'+ix+zonasSuffix+'.jpg', blob);
+        zip.file('sentinel_'+dataTag+'_'+tagIdx(ix)+zonasSuffix+'.jpg', blob);
       }
       status.textContent='Compactando…';
       const zipBlob=await zip.generateAsync({ type:'blob' });
       _baixarBlob(zipBlob, 'sentinel_'+dataTag+'_indices'+zonasSuffix+'.zip');
-      status.textContent='Pronto! Os '+(listaTodos.length===2?'dois':'três')+' índices baixados (.zip).';
+      status.textContent='Pronto! '+listaTodos.length+' imagens baixadas (.zip).';
     }else{
       const ix=idxReal(idx);
       const cv=_satCanvasParaDownload(gr, ix, comZonas);
       const blob=await _canvasParaBlob(cv);
-      _baixarBlob(blob, 'sentinel_'+dataTag+'_'+ix+zonasSuffix+'.jpg');
-      status.textContent='Pronto! '+ix.toUpperCase()+' baixado.';
+      _baixarBlob(blob, 'sentinel_'+dataTag+'_'+tagIdx(ix)+zonasSuffix+'.jpg');
+      status.textContent='Pronto! '+nomeIdx(ix)+' baixado.';
     }
     btn.disabled=false;
   }catch(e){
@@ -11953,8 +12241,9 @@ function _satLimparCamada(){
   on('sel-sat-data','change',function(){ S.sat.atual=+this.value; S.sat._renderPendente=true; renderSatelite(); });
   on('sel-sat-idx','change',function(){
     const _c=S.sat.capturas[S.sat.atual];
-    if(_c&&_c.media){ _c._verRgb=(this.value==='rgb'); renderSatelite(); return; }
-    S.sat.idx=this.value; renderSatelite(); });
+    if(_satMediaLegada(_c)){ _c._verRgb=(this.value==='rgb'); renderSatelite(); return; }
+    if(this.value==='mix') return;
+    S.sat.idx=this.value; S.sat.mix=[]; _satMixUI(); renderSatelite(); });
   on('sel-sat-modo','change',function(){ S.sat.modo=this.value; renderSatelite(); });
   const satLblTgl=document.getElementById('sat-labels-toggle');
   if(satLblTgl) satLblTgl.addEventListener('click',function(){
@@ -12666,6 +12955,7 @@ function wireColetaControls(){
     if(!sb||!S.tokenAtual){ st.textContent='Sem conexão para salvar.'; return; }
     const classifica=(nome)=>{ const n=(nome||'').toLowerCase();
       if(n.includes('ndmi')||n.includes('umidade')||n.includes('agua')||n.includes('água'))return'ndmi';
+      if(n.includes('ndvi')||n.includes('vigor'))return'ndvi';
       if(n.includes('evi')||n.includes('biomassa'))return'evi';
       if(n.includes('text'))return'textura';
       return null; };
@@ -12687,7 +12977,7 @@ function wireColetaControls(){
         continue;
       }
       const tipo=classifica(f.name);
-      if(!tipo){ pulou.push(f.name+' (nome sem EVI/NDMI/Textura)'); continue; }
+      if(!tipo){ pulou.push(f.name+' (nome sem EVI/NDVI/NDMI/Textura)'); continue; }
       if(f.size>5*1024*1024){ pulou.push(f.name+' (>5MB)'); continue; }
       st.textContent='Enviando '+tipo.toUpperCase()+'…';
       try{
@@ -14455,7 +14745,7 @@ function satZonasAutoAtualizarModo(){
   const g=document.getElementById('satz-auto-gerar'); if(g&&!S.satZonasAuto.rodando){ g.disabled=semImg; g.style.opacity=semImg?'.55':''; g.textContent=S.satZonasAuto.resultado?'Gerar novamente':'Gerar prévia'; }
   const st=document.getElementById('satz-auto-status');
   if(st&&!S.satZonasAuto.rodando&&!S.satZonasAuto.resultado) st.textContent=semImg
-    ?'Este modo usa a imagem selecionada: escolha uma imagem EVI ou NDMI no calendário. O modo Automático não precisa de imagem.'
+    ?'Este modo usa a imagem selecionada: escolha uma imagem EVI, NDVI ou NDMI no calendário. O modo Automático não precisa de imagem.'
     :'A geração cria uma prévia e não altera as zonas oficiais.';
 }
 function _satZonasAutoNomeCaptura(c){
@@ -15484,7 +15774,7 @@ function _satZonasAutoCriarWorker(){
 //  weights: fração da célula dentro do perímetro (área real de cada zona)
 //  values : média dos pixels sem nuvem que caem na célula
 function _satZonasAutoExtrair(gr,idx){
-  const srcBand=(idx==='ndmi')?1:0, b=gr.values[srcBand], bv=gr.values[5];
+  const srcBand=_satBandaDe(gr, idx), b=gr.values[srcBand], bv=gr.values[5];
   const perims=_satZonasAutoPerimetros();if(!perims.length)throw new Error('Não encontrei um perímetro válido. Use “Criar perímetro”.');
   const pp=[];perims.forEach(f=>{const g=f.geometry;if(g.type==='Polygon')pp.push(g.coordinates);else g.coordinates.forEach(p=>pp.push(p));});
   const caixas=pp.map(p=>{let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;p[0].forEach(c=>{if(c[0]<x0)x0=c[0];if(c[1]<y0)y0=c[1];if(c[0]>x1)x1=c[0];if(c[1]>y1)y1=c[1];});return[x0,y0,x1,y1];});
@@ -15546,7 +15836,7 @@ function _satZonasAutoClip(features, alvoHa){
 async function satZonasAutoGerar(){
   if(((document.getElementById('satz-auto-modo')||{}).value)==='auto') return _satAutoGerarPrevia();
   if(S.satZonasAuto.rodando)return;const c=S.sat.capturas[S.sat.atual],st=document.getElementById('satz-auto-status'),btn=document.getElementById('satz-auto-gerar');
-  if(!c)return;const idx=_satIdxEfetivo(c);if(idx==='rgb'){if(st)st.textContent='Selecione EVI ou NDMI.';return;}
+  if(!c)return;const idx=_satIdxEfetivo(c);if(idx==='rgb'){if(st)st.textContent='Selecione EVI, NDVI ou NDMI.';return;}
   // Cada geração tem um número; "Cancelar" troca o número e encerra a espera.
   // Assim uma geração cancelada nunca desenha a prévia nem mexe no estado de
   // uma geração mais nova.
@@ -15606,7 +15896,7 @@ async function satZonasAutoGerar(){
 // outro e o mapa, para as telas não mostrarem cores diferentes.
 function _satzValsMapa(gr, idx){
   let mask=null; try{ mask=_satMascaraTalhao(gr); }catch(e){}
-  try{ return _satValoresValidos(gr, idx==='ndmi'?1:0, mask); }catch(e){ return []; }
+  try{ return _satValoresValidos(gr, _satBandaDe(gr, idx), mask); }catch(e){ return []; }
 }
 function _satzEscalaImagem(vals, idx){
   const [lo,hi]=_satLimites(vals||[], idx, S.sat.modo, S.sat.saturacao);
@@ -16064,8 +16354,10 @@ function _satAutoDesvioAparado(vs){
   let s=0,s2=0,k=0; for(let i=i0;i<=i1;i++){ s+=o[i]; s2+=o[i]*o[i]; k++; }
   const m=s/k; return Math.max(0.5,Math.sqrt(Math.max(0,s2/k-m*m)));
 }
+// v16: EVI, NDVI ou NDMI (o NDVI sai da composição EVI + R + B do ciclo)
+function _satAutoIndiceSel(){ const v=(document.getElementById('satz-auto-indice')||{}).value; return (v==='ndmi'||v==='ndvi')?v:'evi'; }
 function _satAutoPrepararCicloAn(an,c){
-  const vals=_satAutoAmostrar(c.comp.gr, an.indice==='ndmi'?1:0, an.g);
+  const vals=_satAutoAmostrar(c.comp.gr, _satBandaDe(c.comp.gr, an.indice), an.g);
   c.prep=_satAutoPrepararCiclo(vals, an.g, an.leit);
   if(c.prep.ok){ const am=an.amostra, o=new Float32Array(am.length); for(let k=0;k<am.length;k++) o[k]=c.prep.P[am[k]]; c.prep.am=o; }
 }
@@ -16259,7 +16551,7 @@ async function _satAutoAnalisarImagem(){
   if(S.satZonasAuto.rodando) return;
   const st=document.getElementById('satz-auto-status'), btn=document.getElementById('satz-auto-analisar'), gerar=document.getElementById('satz-auto-gerar');
   const c=S.sat.capturas[S.sat.atual];
-  if(_satZonasAutoSemImagem()){ if(st) st.textContent='Selecione uma imagem EVI ou NDMI (ou uma Média de Safras) no calendário para usar esta base.'; return; }
+  if(_satZonasAutoSemImagem()){ if(st) st.textContent='Selecione uma imagem EVI, NDVI ou NDMI (ou uma Média de Safras) no calendário para usar esta base.'; return; }
   if(!_satZonasAutoPerimetros().length){ if(st) st.textContent='Não encontrei um perímetro válido. Use “Criar perímetro”.'; return; }
   const geracao=S.satZonasAuto._geracao=(S.satZonasAuto._geracao||0)+1, cancelado=()=>S.satZonasAuto._geracao!==geracao;
   const prog=t=>{ if(st&&!cancelado()) st.textContent=t; };
@@ -16359,7 +16651,7 @@ function _satAutoPrepararPainel(){
   const desc=document.getElementById('satz-auto-desc');
   if(desc) desc.textContent=base==='imagem'
     ?('Separa as zonas pela variabilidade espacial da imagem selecionada (de preferência uma Média de Safras), medida em relação ao próprio talhão como no modo por tamanho de zona: diferenças pequenas também viram classes. O número de classes e o tamanho das zonas saem dos dados; só zonas finas (menos de 30 m) e manchas menores que a área mínima são absorvidas. '
-      +(semImg?'Nenhuma imagem EVI ou NDMI selecionada: escolha uma no calendário ou gere uma Média de Safras.':'Imagem: '+_satZonasAutoNomeCaptura(c)+'.'))
+      +(semImg?'Nenhuma imagem EVI, NDVI ou NDMI selecionada: escolha uma no calendário ou gere uma Média de Safras.':'Imagem: '+_satZonasAutoNomeCaptura(c)+'.'))
     :'Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.';
   const fonte=document.getElementById('satz-auto-fonte');
   if(fonte) fonte.textContent=base==='imagem'?('Automático · imagem selecionada: '+_satZonasAutoNomeCaptura(c)):'Automático · uma imagem por ciclo, sem usar a imagem selecionada';
@@ -16376,7 +16668,7 @@ function _satAutoPrepararPainel(){
   if(st&&!S.satZonasAuto.rodando) st.textContent=S.satAuto.analise
     ?(S.satAuto.resumo||(base==='imagem'?'Clique em “Gerar prévia”.':'Revise os ciclos e clique em “Gerar prévia”.'))
     :(base==='imagem'
-      ?(semImg?'Escolha uma imagem EVI ou NDMI (ou uma Média de Safras) no calendário.':'Clique em “Analisar imagem”: é rápido, usa a imagem já carregada.')
+      ?(semImg?'Escolha uma imagem EVI, NDVI ou NDMI (ou uma Média de Safras) no calendário.':'Clique em “Analisar imagem”: é rápido, usa a imagem já carregada.')
       :'Clique em “Analisar safras”: o sistema lê a curva do talhão e monta uma imagem por ciclo. Pode levar alguns minutos.');
   _satAutoRender(); _satAutoAtualizarBotoes();
 }
@@ -16385,7 +16677,7 @@ async function satAutoAnalisar(){
   if(S.satZonasAuto.rodando) return;
   const st=document.getElementById('satz-auto-status'), btn=document.getElementById('satz-auto-analisar'), gerar=document.getElementById('satz-auto-gerar');
   const anos=Math.max(2,Math.min(6,+(document.getElementById('satz-auto-anos')||{}).value||4));
-  const indice=((document.getElementById('satz-auto-indice')||{}).value)==='ndmi'?'ndmi':'evi';
+  const indice=_satAutoIndiceSel();
   const regiao=(document.getElementById('satz-auto-regiao')||{}).value||_satAutoRegiaoSugerida();
   if(!sb||!S.tokenAtual){ if(st) st.textContent='Sem conexão para buscar as imagens.'; return; }
   if(!_satZonasAutoPerimetros().length){ if(st) st.textContent='Não encontrei um perímetro válido. Use “Criar perímetro”.'; return; }
@@ -16487,7 +16779,7 @@ function satAutoOpcaoMudou(qual){
   if(qual==='anos'){ if(st) st.textContent='Clique em “Analisar de novo” para usar o novo período.'; return; }
   if(qual==='regiao'){ an.regiao=(document.getElementById('satz-auto-regiao')||{}).value||an.regiao; _satAutoNomear(an.ciclos, an.regiao); }
   if(qual==='indice'){
-    an.indice=((document.getElementById('satz-auto-indice')||{}).value)==='ndmi'?'ndmi':'evi';
+    an.indice=_satAutoIndiceSel();
     an.ciclos.forEach(c=>{ if(c.comp) _satAutoPrepararCicloAn(an,c); if(!(c.prep&&c.prep.ok)) S.satAuto.sel[c.id]=false; });
   }
   _satAutoInvalidarPrevia(); _satAutoRecalcular();
@@ -16832,7 +17124,7 @@ async function _satAutoGerarPrevia(){
           <div id="satz-auto-desc" style="font-size:11.5px;color:var(--muted);line-height:1.5;">Analisa cada safra separadamente e desenha as zonas sobre as manchas que se repetem. O número e o tamanho das zonas saem dos dados.</div>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;">
             <div id="satz-auto-anos-campo" style="min-width:0;"><label for="satz-auto-anos" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">PERÍODO</label><select id="satz-auto-anos" onchange="satAutoOpcaoMudou('anos')"><option value="3">Últimos 3 anos</option><option value="4" selected>Últimos 4 anos</option><option value="5">Últimos 5 anos</option></select></div>
-            <div id="satz-auto-indice-campo" style="min-width:0;"><label for="satz-auto-indice" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÍNDICE</label><select id="satz-auto-indice" onchange="satAutoOpcaoMudou('indice')"><option value="evi">EVI</option><option value="ndmi">NDMI</option></select></div>
+            <div id="satz-auto-indice-campo" style="min-width:0;"><label for="satz-auto-indice" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÍNDICE</label><select id="satz-auto-indice" onchange="satAutoOpcaoMudou('indice')"><option value="evi">EVI</option><option value="ndvi">NDVI</option><option value="ndmi">NDMI</option></select></div>
             <div style="min-width:0;"><label for="satz-auto-areamin" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">ÁREA MÍNIMA DA MANCHA (HA)</label><input id="satz-auto-areamin" type="number" min="0.5" max="50" step="0.5" value="2" oninput="this.dataset.mexido='1'" style="width:100%;box-sizing:border-box;background:var(--panel);border:1.5px solid var(--border);color:var(--ink);border-radius:8px;padding:8px 11px;font-size:11px;outline:none;"></div>
             <div id="satz-auto-regiao-campo" style="min-width:0;"><label for="satz-auto-regiao" style="display:block;font-size:10px;color:var(--muted);margin-bottom:6px;">CALENDÁRIO DA REGIÃO</label><select id="satz-auto-regiao" onchange="satAutoOpcaoMudou('regiao')"></select></div>
           </div>
@@ -16872,13 +17164,14 @@ async function _satAutoGerarPrevia(){
     </div>
 
     <div style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:8px;">
-      <label class="sm-campo"><span>&#205;ndice de sa&#237;da</span>
-        <select id="sm-indice">
-          <option value="evi_ndmi">IV composto &#8212; EVI + NDMI</option>
-          <option value="evi">M&#233;dia EVI</option>
-        </select></label>
+      <div class="sm-campo"><span>&#205;ndice de sa&#237;da</span>
+        <div id="sm-indices" class="sm-indices">
+          <label><input type="checkbox" value="evi" checked> EVI</label>
+          <label><input type="checkbox" value="ndvi"> NDVI</label>
+          <label><input type="checkbox" value="ndmi"> NDMI</label>
+        </div></div>
     </div>
-    <div style="font-size:10.5px;color:var(--muted);margin-top:4px;">A m&#233;dia RGB (mediana por banda) sai sempre.</div>
+    <div style="font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.45;">Marque um &#237;ndice ou mescle dois ou tr&#234;s: com mais de um marcado, a imagem mostra a m&#233;dia deles, pixel a pixel. Depois de gerada, a m&#233;dia pode ser vista em qualquer um dos &#237;ndices. A m&#233;dia RGB (mediana por banda) sai sempre.</div>
 
     <div class="ctrl" style="margin-top:12px;"><div class="ctrl-label"><span>Nuvem m&#225;xima dentro do talh&#227;o</span> <span class="ctrl-val" id="cv-sm-nuvem">30%</span></div>
       <input type="range" id="sm-nuvem" min="0" max="100" step="5" value="30" oninput="document.getElementById('cv-sm-nuvem').textContent=this.value+'%'"></div>
@@ -16896,6 +17189,11 @@ async function _satAutoGerarPrevia(){
     <button type="button" id="sm-btn-rodar" onclick="satMediaExecutar()" style="width:100%;margin-top:14px;padding:11px;border:none;border-radius:9px;background:var(--leaf);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Gerar imagem m&#233;dia</button>
     <div id="sm-status" style="font-size:11.5px;color:var(--muted);margin-top:10px;min-height:16px;"></div>
     <div id="sm-relatorio" style="display:none;margin-top:10px;padding:10px;border-radius:9px;background:var(--accent3);"></div>
+    <div class="sm-sobre">
+      <p><b>NDMI:</b> &#205;ndice de Umidade por Diferen&#231;a Normalizada, &#233; um &#237;ndice espectral de sensoriamento remoto que mede o teor de &#225;gua na vegeta&#231;&#227;o.</p>
+      <p><b>EVI:</b> &#205;ndice de Vegeta&#231;&#227;o Melhorado, &#233; um indicador de sensoriamento remoto usado para avaliar o vigor e a densidade da vegeta&#231;&#227;o, diferente do NDVI, ele tem menor satura&#231;&#227;o em &#225;reas muito densas e maior corre&#231;&#227;o de interfer&#234;ncias do solo e da atmosfera.</p>
+      <p><b>NDVI:</b> &#205;ndice de Vegeta&#231;&#227;o por Diferen&#231;a Normalizada mede a densidade e a sa&#250;de da vegeta&#231;&#227;o. &#201; um dos &#237;ndices mais utilizados no mercado.</p>
+    </div>
   </div>
 </div>
 
@@ -16939,7 +17237,9 @@ async function _satAutoGerarPrevia(){
 // Não lê nem grava S.pontos, S.satZonas, S.geoData ou zonas de recomendação —
 // essas estruturas só são LIDAS para o perímetro e a imagem do satélite.
 const CP={campanhas:[],ativa:null,grupo:null,clicando:false,clickFn:null,hist:[],token:null,carregando:false,sujo:false};
-const CP_TIPO={foliar:'FOL',tecido:'TEC',pragas:'PRG',outro:'OUT'};
+const CP_TIPO={foliar:'FOL',solo:'SOL',nematoide:'NEM',outro:'OUT',tecido:'TEC',pragas:'PRG'};   // tecido/pragas: só coletas antigas
+const CP_TIPO_NOME={foliar:'Foliar',solo:'Solo',nematoide:'Nematoide',outro:'Outro',tecido:'Tecido',pragas:'Pragas e doenças'};
+function _cpTipoTexto(c){ if(!c) return ''; const t=CP_TIPO_NOME[c.tipo]||c.tipo||''; return t+(c.especificacao?' ('+c.especificacao+')':''); }
 function _cpEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function _cpCamp(){return CP.campanhas.find(c=>c.id===CP.ativa)||null;}
 function _cpStatus(t){const e=document.getElementById('cp-status');if(e)e.textContent=t;}
@@ -16996,8 +17296,8 @@ async function _cpPixels(){
   const c=S.sat&&S.sat.capturas&&S.sat.capturas[S.sat.atual];
   if(!c)throw new Error('Abra uma imagem de satélite primeiro.');
   const gr=await _satRasterDaCaptura(c);
-  const idx=_satIdxEfetivo(c);if(idx==='rgb')throw new Error('Troque o índice para EVI ou NDMI para sugerir pelo vigor.');
-  const banda=idx==='ndmi'?1:0,mask=_satMascaraTalhao(gr),w=gr.width,h=gr.height;
+  const idx=_satIdxEfetivo(c);if(idx==='rgb')throw new Error('Troque o índice para EVI, NDVI ou NDMI para sugerir pelo vigor.');
+  const banda=_satBandaDe(gr,idx),mask=_satMascaraTalhao(gr),w=gr.width,h=gr.height;
   const px=gr.pixelWidth||(gr.xmax-gr.xmin)/w,py=gr.pixelHeight||(gr.ymax-gr.ymin)/h;
   const out=[];
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -17006,7 +17306,7 @@ async function _cpPixels(){
     out.push([gr.xmin+(x+.5)*px,gr.ymax-(y+.5)*py,v]);
   }
   if(!out.length)throw new Error('A imagem não tem pixels válidos dentro do talhão.');
-  return{pix:out,idx:idx.toUpperCase()};
+  return{pix:out,idx:_satRotuloIdx(idx)};
 }
 // Escolhe n locais de menor e n de maior valor, afastados entre si.
 function cpEscolherExtremos(pix,n,distMin){
@@ -17048,7 +17348,7 @@ function cpAtualizarUI(){
   if(box)box.style.display=c?'block':'none';
   if(c){
     const r=document.getElementById('cp-resumo');
-    if(r)r.textContent=({foliar:'Foliar',tecido:'Tecido',pragas:'Pragas e doenças',outro:'Outro'}[c.tipo]||c.tipo)+(c.data?' · '+c.data.split('-').reverse().join('/'):'')+(c.estadio?' · '+c.estadio:'')+(c.usarZonas?' · sobre as zonas':' · sobre o perímetro')+' — '+c.pontos.length+' ponto(s), '+c.micro.length+' micro zona(s)';
+    if(r)r.textContent=_cpTipoTexto(c)+(c.data?' · '+c.data.split('-').reverse().join('/'):'')+(c.estadio?' · '+c.estadio:'')+(c.usarZonas?' · sobre as zonas':' · sobre o perímetro')+' — '+c.pontos.length+' ponto(s), '+c.micro.length+' micro zona(s)';
     const t=document.getElementById('cp-mostrar');if(t)t.classList.toggle('on',!c.oculta);
     _cpVer(c);const tz=document.getElementById('cp-ver-zonas');if(tz)tz.classList.toggle('on',!!c.verZonas);const tr=document.getElementById('cp-ver-rotulos');if(tr)tr.classList.toggle('on',!!c.verRotulos);
     const l=document.getElementById('cp-lista');
@@ -17056,6 +17356,7 @@ function cpAtualizarUI(){
       l.innerHTML=it.length?it.map(x=>'<div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;"><b style="color:'+_cpEsc(c.cor)+'">'+_cpEsc(x.o.rotulo)+'</b><span style="flex:1;color:var(--muted)">'+_cpEsc(x.o.codigo)+' · '+(x.k==='p'?'ponto'+(x.o.classe?' ('+(x.o.classe==='fraco'?'fraco':'forte')+')':''):'micro zona, '+(x.o.sub||[]).length+' subamostras')+'</span><button type="button" onclick="cpRemover(\''+x.k+'\','+x.o.n+')" style="border:none;background:none;color:var(--danger);cursor:pointer;font-weight:700">✕</button></div>').join(''):'<div style="color:var(--muted)">Sem pontos ainda.</div>';}
     const b=document.getElementById('cp-btn-clicar');if(b)b.textContent=CP.clicando?'✔ Parar de clicar':'📍 Clicar no mapa';
   }
+  try{_cpImgRefUI();}catch(e){}
   cpDesenhar();
 }
 function cpNovaAbrir(){const n=document.getElementById('cp-nova');if(n)n.style.display='block';const d=document.getElementById('cp-data');if(d&&!d.value)d.value=new Date().toISOString().slice(0,10);}
@@ -17063,8 +17364,9 @@ function cpNovaCancelar(){const n=document.getElementById('cp-nova');if(n)n.styl
 function cpNovaCriar(){
   const g=id=>(document.getElementById(id)||{}).value||'';
   const nome=g('cp-nome').trim();if(!nome){toast('Dê um nome para a coleta.','wrn');return;}
-  const c={id:'cp'+Date.now(),nome,tipo:g('cp-tipo')||'foliar',data:g('cp-data'),estadio:g('cp-estadio').trim(),cor:g('cp-cor')||'#7b3fe4',codigo:String(CP.campanhas.length+1).padStart(2,'0'),criada:new Date().toISOString(),pontos:[],micro:[],oculta:false,usarZonas:g('cp-usar-zonas')==='sim'};
-  CP.campanhas.push(c);CP.ativa=c.id;CP.hist=[];CP.sujo=true;cpNovaCancelar();
+  const c={id:'cp'+Date.now(),nome,tipo:g('cp-tipo')||'foliar',especificacao:g('cp-espec').trim(),data:g('cp-data'),estadio:g('cp-estadio').trim(),cor:g('cp-cor')||'#7b3fe4',codigo:String(CP.campanhas.length+1).padStart(2,'0'),criada:new Date().toISOString(),pontos:[],micro:[],oculta:false,usarZonas:g('cp-usar-zonas')==='sim'};
+  CP.campanhas.push(c);CP.ativa=c.id;CP.hist=[];CP.sujo=true;cpNovaCancelar();{const e=document.getElementById('cp-espec');if(e)e.value='';}
+  {const tela=_cpImgTela();if(tela)c.imagem=_cpImgDaCaptura(tela,_satIdxEfetivo(tela));}   // v16: criada com uma imagem na tela, ela já fica gravada
   _cpStatus('Coleta criada. Adicione pontos ou micro zonas e depois salve.');cpAtualizarUI();
 }
 function _cpVer(c){if(c&&c.verZonas==null)c.verZonas=!!c.usarZonas;if(c&&c.verRotulos==null)c.verRotulos=!!c.usarZonas;return c;}
@@ -17125,8 +17427,8 @@ async function cpExcluirCampanha(){const c=_cpCamp();if(!c)return;
   if(!ok)return;CP.campanhas=CP.campanhas.filter(x=>x!==c);CP.ativa=CP.campanhas.length?CP.campanhas[0].id:null;CP.sujo=true;cpAtualizarUI();_cpStatus('Coleta excluída. Clique em salvar para confirmar.');}
 function cpParaGeoJSON(c){
   const fs=[];
-  c.pontos.forEach(p=>fs.push({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{campanha:c.nome,tipo:c.tipo,data:c.data,estadio:c.estadio,rotulo:p.rotulo,codigo:p.codigo,forma:'ponto',classe:p.classe||'',valor:p.valor==null?null:+p.valor.toFixed(4)}}));
-  c.micro.forEach(m=>{fs.push({type:'Feature',geometry:m.geometry,properties:{campanha:c.nome,tipo:c.tipo,data:c.data,estadio:c.estadio,rotulo:m.rotulo,codigo:m.codigo,forma:'micro_zona',padrao:m.padrao}});
+  c.pontos.forEach(p=>fs.push({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{campanha:c.nome,tipo:c.tipo,especificacao:c.especificacao||'',data:c.data,estadio:c.estadio,rotulo:p.rotulo,codigo:p.codigo,forma:'ponto',classe:p.classe||'',valor:p.valor==null?null:+p.valor.toFixed(4)}}));
+  c.micro.forEach(m=>{fs.push({type:'Feature',geometry:m.geometry,properties:{campanha:c.nome,tipo:c.tipo,especificacao:c.especificacao||'',data:c.data,estadio:c.estadio,rotulo:m.rotulo,codigo:m.codigo,forma:'micro_zona',padrao:m.padrao}});
     (m.sub||[]).forEach((s,i)=>fs.push({type:'Feature',geometry:{type:'Point',coordinates:s},properties:{campanha:c.nome,rotulo:m.rotulo+'.'+(i+1),codigo:m.codigo,forma:'subamostra'}}));});
   return{type:'FeatureCollection',features:fs};
 }
@@ -17282,6 +17584,526 @@ function _cpEnquadrar(){
   const bs=document.getElementById('mode-satelite'), bc=document.getElementById('mode-coletas');
   if(bs&&bc){ const sync=()=>{ bc.style.display=bs.style.display; }; sync(); new MutationObserver(sync).observe(bs,{attributes:true,attributeFilter:['style']}); }
 })();
+
+// ═══ v16: imagem de referência de cada coleta pontual ═══
+// A imagem que o consultor abre enquanto trabalha numa coleta fica gravada
+// nela (data, ou o pedido da Média de Safras, e o índice). O botão "Abrir"
+// busca e carrega essa imagem de novo — da lista, do serviço (pela data) ou
+// refazendo a média com as mesmas cenas.
+const _CP_IC_IMG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 11l3.5-3.5 3 3L11 8l3 3"/></svg>';
+function _cpImgChave(cap){ if(!cap) return ''; return cap.media?('m|'+String(cap.url||'').split('?')[0]):('d|'+cap.data); }
+function _cpImgDaCaptura(cap, idx){
+  if(!cap) return null;
+  const im={ media:!!cap.media, indice:idx||null, chave:_cpImgChave(cap) };
+  if(cap.media){
+    im.rotulo=String(cap.rotulo||'Média de safras').replace(/^📊\s*/,'').replace(/\s·\s\d{1,2}:\d{2}$/,'');
+    im.periodo=(cap.meta&&cap.meta.periodo)||null;
+    im.pedido=cap._pedido?JSON.parse(JSON.stringify(cap._pedido)):null;
+    if(_satMediaLegada(cap)) im.legada=true;
+  }else{
+    im.data=cap.data;
+    if(cap.nuvem!=null && isFinite(cap.nuvem)) im.nuvem=Math.round(cap.nuvem);
+  }
+  return im;
+}
+function _cpImgRefTexto(im){
+  if(!im) return '';
+  const ix=im.indice?(' · '+(im.indice==='rgb'?'RGB':_satRotuloIdx(im.indice))):'';
+  if(im.media) return (im.rotulo||'Média de safras')+ix;
+  const p=String(im.data||'').split('-');
+  return (p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(im.data||''))+ix;
+}
+function _cpImagemAoRenderizar(cap, idx){
+  if(typeof document==='undefined' || !document.body.classList.contains('mode-cp') || !cap) return;
+  const ch=_cpImgChave(cap), mudou=(ch!==CP._ultimaVista);
+  CP._ultimaVista=ch;
+  const c=_cpCamp();
+  if(c){
+    if(c.imagem && c.imagem.chave===ch){ if(c.imagem.indice!==idx){ c.imagem.indice=idx; CP.sujo=true; } }
+    else if(mudou){ c.imagem=_cpImgDaCaptura(cap, idx); CP.sujo=true; }
+  }
+  _cpImgRefUI();
+}
+function _cpImgTela(){
+  if(typeof document==='undefined' || !document.body.classList.contains('mode-cp')) return null;
+  const cap=(S.sat.capturas||[])[S.sat.atual];
+  return (cap && S.sat.overlay && S.map && S.map.hasLayer(S.sat.overlay)) ? cap : null;
+}
+function _cpImgRefUI(){
+  const box=document.getElementById('cp-img-ref'); if(!box) return;
+  const c=_cpCamp(); if(!c){ box.style.display='none'; box.innerHTML=''; return; }
+  const tela=_cpImgTela(), chTela=tela?_cpImgChave(tela):'', im=c.imagem;
+  let h;
+  if(!im){
+    h=_CP_IC_IMG+'<span>Imagem da coleta: <i>nenhuma ainda</i> — a imagem aberta nesta coleta fica gravada aqui.</span>'
+      +(tela?'<button type="button" onclick="cpImagemUsarTela()" title="Grava nesta coleta a imagem que está no mapa">Usar a da tela</button>':'');
+  }else{
+    const vendo=!!chTela && chTela===im.chave;
+    h=_CP_IC_IMG+'<span>Imagem da coleta: <b>'+_cpEsc(_cpImgRefTexto(im))+'</b></span>'
+      +(vendo?'<em>em exibição</em>':'<button type="button" onclick="cpImagemAbrir()" title="Busca e carrega esta imagem de novo">Abrir</button>')
+      +(tela&&!vendo?'<button type="button" onclick="cpImagemUsarTela()" title="Troca pela imagem que está no mapa">Usar a da tela</button>':'');
+  }
+  box.innerHTML=h; box.style.display='flex';
+}
+function cpImagemUsarTela(){
+  const c=_cpCamp(), cap=_cpImgTela(); if(!c||!cap) return;
+  c.imagem=_cpImgDaCaptura(cap, _satIdxEfetivo(cap)); CP.sujo=true; CP._ultimaVista=_cpImgChave(cap);
+  _cpImgRefUI(); _cpStatus('Imagem gravada na coleta — clique em "Salvar coletas pontuais".');
+}
+async function cpImagemAbrir(){
+  const c=_cpCamp(), im=c&&c.imagem; if(!im) return;
+  if(im.indice && im.indice!=='iv') _satIdxDefinir(im.indice);
+  const lista=S.sat.capturas||[];
+  let k=lista.findIndex(x=>_cpImgChave(x)===im.chave);
+  if(k<0 && !im.media) k=lista.findIndex(x=>!x.media&&!x.zonasFonte&&x.data===im.data);
+  if(k>=0){
+    S.sat.atual=k; const sel=document.getElementById('sel-sat-data'); if(sel) sel.value=String(k);
+    S.sat._renderPendente=true; renderSatelite(); return;
+  }
+  if(!sb||!S.tokenAtual){ toast('Sem conexão para buscar a imagem.','err'); return; }
+  if(!im.media){
+    _cpStatus('Buscando a imagem de '+_cpImgRefTexto(im).split(' · ')[0]+'…');
+    await satCalEscolherDia(im.data);
+    _cpStatus((S.sat.capturas||[]).some(x=>!x.media&&x.data===im.data)?'Imagem da coleta carregada.':'Não consegui carregar a imagem desta data — tente de novo pelo calendário.');
+    return;
+  }
+  if(!im.pedido){ toast('Esta média não guardou as cenas usadas — gere de novo pela Média de Safras'+(im.periodo?' ('+im.periodo+')':'')+'.','wrn',6000); return; }
+  await _cpMediaRefazer(im);
+}
+async function _cpMediaRefazer(im){
+  if(S.satMedia.rodando){ toast('Já há uma média sendo gerada. Aguarde.','wrn'); return; }
+  const p=im.pedido||{}, comDatas=!!(p.datas&&p.datas.length);
+  const corpo=Object.assign({ token:S.tokenAtual, action:'mediaSafras',
+    inicio:comDatas?null:(p.inicio||null), fim:comDatas?null:(p.fim||null),
+    mes_inicio:comDatas?null:(p.mes_inicio||null), mes_fim:comDatas?null:(p.mes_fim||null),
+    indice:'evi', req_id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+    nuvem_max:p.nuvem_max||30, cobertura_min:p.cobertura_min||80, datas:comDatas?p.datas:null }, _satPerimetroBuscaPayload());
+  S.satMedia.rodando=true;
+  _cpStatus('Refazendo a Média de Safras desta coleta… pode levar alguns minutos.');
+  try{
+    const { data, error } = await sb.functions.invoke(SAT_FN, { body:corpo });
+    if(error) throw await _satErroResposta(error);
+    if(!data || !data.ok) throw new Error(String((data&&data.erro)||'Falha ao gerar a média.'));
+    if(!data.raw_url) throw new Error('A função respondeu sem a imagem média (raw_url).');
+    satMediaInjetarCaptura(data, { manual:comDatas, indice:'evi', indiceSaida:(im.indice&&im.indice!=='iv'&&im.indice!=='rgb')?im.indice:'evi', corpo });
+    _cpStatus('Média de Safras da coleta carregada.');
+  }catch(e){
+    _cpStatus('⚠ Não consegui refazer a média: '+String((e&&e.message)||e).slice(0,300));
+  }finally{ S.satMedia.rodando=false; }
+}
+
+// ═══ v16: Relatório das Coletas pontuais ═══
+// Dois modelos, no mesmo padrão de página do relatório de recomendação e da
+// prévia das zonas (A4 deitado, cabeçalho com logo, mapa à esquerda e painel
+// à direita, rodapé):
+//  • Coleta — pág. 1: as zonas com os hectares (ou o perímetro inteiro, com a
+//    área); pág. 2: os pontos amostrais e as micro zonas, com as coordenadas.
+//  • Prévia — a imagem do índice de vegetação em tela, com a legenda.
+S.cpRel={ modelo:'coleta', fmt:'pdf', logo:'cadastrada', custom:null, resp:'' };
+function cpRelAbrir(modelo){
+  if(modelo==='coleta' && !_cpCamp()){ toast('Selecione ou crie uma coleta primeiro.','wrn'); return; }
+  if(modelo==='previa' && !_cpImgTela()){ toast('Abra uma imagem de satélite (EVI, NDVI, NDMI ou mescla) antes de gerar a prévia.','wrn'); return; }
+  S.cpRel.modelo=modelo;
+  _cpRelLigar();
+  const ld=S.linkData||{};
+  const val=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v||''; };
+  val('crel-produtor', ld.cliente);
+  val('crel-fazenda', ld.fazenda);
+  val('crel-municipio', [ld.municipio,ld.uf].filter(Boolean).join(' - ')||ld.cidade||'');
+  val('crel-resp', S.cpRel.resp||(S.satPrev&&S.satPrev.resp)||'');
+  const t=document.getElementById('crel-titulo'), sub=document.getElementById('crel-sub');
+  if(t) t.textContent=(modelo==='coleta')?'Relatório da coleta':'Prévia do índice de vegetação';
+  if(sub) sub.textContent=(modelo==='coleta')?'Página das zonas (ou do perímetro) e página dos pontos amostrais — PDF ou JPEG':'Uma página A4 com a imagem do índice em tela — PDF ou JPEG';
+  const oc=document.getElementById('crel-opts-coleta'), op=document.getElementById('crel-opts-previa');
+  if(oc) oc.style.display=(modelo==='coleta')?'':'none';
+  if(op) op.style.display=(modelo==='previa')?'':'none';
+  const c=_cpCamp(), rot=document.getElementById('crel-rotulos');
+  if(rot && rot.closest('label')) rot.closest('label').style.display=(c&&c.usarZonas&&_cpZonasDados().length)?'':'none';
+  const pts=document.getElementById('crel-pontos');
+  if(pts && pts.closest('label')) pts.closest('label').style.display=(c&&(c.pontos.length||c.micro.length))?'':'none';
+  _cpRelUI();
+  document.getElementById('cp-rel-modal').classList.add('show');
+}
+function _cpRelUI(){
+  document.querySelectorAll('#crel-fmt-opts .rpl-opt').forEach(o=>o.classList.toggle('sel',o.dataset.fmt===S.cpRel.fmt));
+  document.querySelectorAll('#crel-logo-opts .rpl-opt').forEach(o=>o.classList.toggle('sel',o.dataset.slogo===S.cpRel.logo));
+  const cr=document.getElementById('crel-custom-row'); if(cr) cr.style.display=(S.cpRel.logo==='custom')?'':'none';
+  const go=document.getElementById('crel-go'); if(go) go.textContent=(S.cpRel.fmt==='jpeg')?'Gerar imagem':'Gerar PDF';
+}
+function _cpRelLigar(){
+  if(_cpRelLigar.ok) return; _cpRelLigar.ok=true;
+  const modal=document.getElementById('cp-rel-modal');
+  document.querySelectorAll('#crel-fmt-opts .rpl-opt').forEach(o=>o.addEventListener('click',()=>{ S.cpRel.fmt=o.dataset.fmt; _cpRelUI(); }));
+  document.querySelectorAll('#crel-logo-opts .rpl-opt').forEach(o=>o.addEventListener('click',()=>{ S.cpRel.logo=o.dataset.slogo; _cpRelUI(); }));
+  const arq=document.getElementById('crel-custom-file');
+  if(arq) arq.addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+    rd.onload=ev=>{ S.cpRel.custom=ev.target.result; const pv=document.getElementById('crel-custom-preview'); if(pv){ pv.src=S.cpRel.custom; pv.style.display=''; } const cb=document.getElementById('crel-custom-btn'); if(cb) cb.textContent='✓ Logo carregada — trocar'; };
+    rd.readAsDataURL(f); });
+  const fechar=()=>modal.classList.remove('show');
+  document.getElementById('crel-cancel').addEventListener('click', fechar);
+  modal.addEventListener('click', e=>{ if(e.target===modal) fechar(); });
+  document.getElementById('crel-go').addEventListener('click',()=>{
+    const v=id=>((document.getElementById(id)||{}).value||'').trim();
+    const ck=id=>{ const el=document.getElementById(id); return !!(el && el.checked && (!el.closest('label') || el.closest('label').style.display!=='none')); };
+    S.cpRel.resp=v('crel-resp');
+    fechar();
+    cpRelGerar({ modelo:S.cpRel.modelo, produtor:v('crel-produtor'), fazenda:v('crel-fazenda'), municipio:v('crel-municipio'), resp:S.cpRel.resp,
+      formato:S.cpRel.fmt, rotulos:ck('crel-rotulos'), fundoIdx:ck('crel-fundo-idx'), coords:ck('crel-coords'),
+      contorno:ck('crel-contorno'), pontos:ck('crel-pontos') });
+  });
+}
+// zonas oficiais do talhão (as mesmas que a coleta mostra no mapa)
+function _cpZonasDados(){
+  const out=[];
+  try{
+    if(!(S.geoData && S.geoData.features && S.geoData.features.length)) return out;
+    const fs=S.geoData.features.filter(f=>f && f.geometry);
+    const fields=S.geoFields||Object.keys((fs[0]&&fs[0].properties)||{});
+    const campo=fs.length?_pickZoneField(fields, _amostraProps(fs,8)):null;
+    fs.forEach(f=>{ let ha=0; try{ ha=_polyHa(f.geometry); }catch(e){} if(ha>0) out.push({ rot:campo?String((f.properties||{})[campo]??'').trim():'', ha, geom:f.geometry }); });
+  }catch(e){ console.warn('[relatório coleta] zonas:', e); }
+  return out;
+}
+function _cpRelGeoms(c, usarZonas, comAmostras){
+  const g=[];
+  if(usarZonas) _cpZonasDados().forEach(z=>g.push(z.geom));
+  const p=_cpPerimetro(); if(p) p.features.forEach(f=>{ if(f&&f.geometry) g.push(f.geometry); });
+  if(comAmostras && c){
+    c.micro.forEach(m=>{ if(m.geometry) g.push(m.geometry); });
+    c.pontos.forEach(pt=>g.push({ type:'Point', coordinates:[pt.lng,pt.lat] }));
+  }
+  return g;
+}
+// Captura do mapa no tamanho da célula do relatório (mesmo processo da prévia
+// das zonas): só o fundo (e, se pedido, a imagem do índice) entra na captura;
+// contornos, pontos e rótulos são desenhados depois, a partir das coordenadas.
+async function _cpRelCapturar(op){
+  const MW=op.MW, MH=op.MH, CAP=3, capW=MW*CAP, capH=MH*CAP;
+  const mapEl=document.getElementById('map'), wrap=document.querySelector('.map-wrap');
+  const orig={ w:mapEl.style.width, h:mapEl.style.height, f:mapEl.style.flex }, origWrapW=wrap?wrap.style.width:'';
+  const vista={ c:S.map.getCenter(), z:S.map.getZoom() }, snap={ s:S.map.options.zoomSnap, d:S.map.options.zoomDelta };
+  const base=S.baseLayers&&S.baseLayers[S.activeBase];
+  const manter=(op.comImagem && S.sat.overlay && S.map.hasLayer(S.sat.overlay)) ? S.sat.overlay : null;
+  const retirados=[]; let baseRestore=null, restaurado=false;
+  const restaurar=()=>{
+    if(restaurado) return; restaurado=true;
+    mapEl.style.width=orig.w; mapEl.style.height=orig.h; mapEl.style.flex=orig.f;
+    if(wrap) wrap.style.width=origWrapW;
+    if(baseRestore){ try{ baseRestore(); }catch(e){} }
+    _pdfTilesFadeOff(false);
+    try{ S.map.options.zoomSnap=snap.s; S.map.options.zoomDelta=snap.d; }catch(e){}
+    try{ S.map.invalidateSize(true); }catch(e){}
+    try{ S.map.setView(vista.c, vista.z, { animate:false }); }catch(e){}
+    retirados.forEach(l=>{ try{ S.map.addLayer(l); }catch(e){} });
+  };
+  try{
+    S.map.eachLayer(l=>{ if(l===base || (manter && l===manter) || (L.Renderer && l instanceof L.Renderer)) return; retirados.push(l); });
+    retirados.forEach(l=>{ try{ S.map.removeLayer(l); }catch(e){} });
+    baseRestore=_pdfBaseHide();
+    _pdfTilesFadeOff(true);
+    mapEl.style.flex='none'; mapEl.style.width=capW+'px'; mapEl.style.height=capH+'px';
+    if(wrap) wrap.style.width=capW+'px';
+    S.map.options.zoomSnap=0; S.map.options.zoomDelta=0.25;
+    S.map.invalidateSize(true);
+    const NORTE={ x:MW-36, y:6, x2:MW-8, y2:56 };
+    const limites=L.geoJSON({ type:'FeatureCollection', features:op.geoms.map(g=>({ type:'Feature', properties:{}, geometry:g })) }).getBounds();
+    const enquadrar=folga=>{
+      S.map.fitBounds(limites,{ paddingTopLeft:[14*CAP,(folga?62:14)*CAP], paddingBottomRight:[(folga?44:14)*CAP,14*CAP], animate:false });
+      S.map.setZoom(S.map.getZoom()+Math.log2(0.94),{ animate:false });
+    };
+    const norteCobre=()=>op.geoms.some(g=>{
+      if(g.type==='Point'){ const q=S.map.latLngToContainerPoint([g.coordinates[1],g.coordinates[0]]); const x=q.x/CAP, y=q.y/CAP; return x>=NORTE.x-6&&x<=NORTE.x2+6&&y>=NORTE.y-6&&y<=NORTE.y2+6; }
+      return _satPreviaPoligonosPx(g,CAP).some(p=>_satPreviaRetToca(NORTE,p));
+    });
+    enquadrar(false);
+    if(norteCobre()) enquadrar(true);
+    setLoading('Carregando a imagem do mapa…');
+    if(S.activeBase==='satelite') await _pdfTilesProntos(mapEl, 9000, _pdfVistaSig());
+    else await new Promise(r=>setTimeout(r,400));
+    await new Promise(r=>setTimeout(r,200));
+    const fundo=(S.activeBase==='satelite')?'#e4e0d4':'#ffffff';
+    const h2c=async()=>{ const cv=await html2canvas(mapEl,{ useCORS:true, allowTaint:true, scale:1, logging:false, backgroundColor:fundo,
+      ignoreElements:el=>!!(el.classList && (el.classList.contains('leaflet-control-container') || el.classList.contains('basemap-float'))) }); return cv.toDataURL('image/png'); };
+    let img='';
+    try{ img=await Promise.race([ S.shooter?S.shooter.takeScreen('image',{ mimeType:'image/png' }):h2c(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo esgotado')),25000)) ]); }
+    catch(e1){ console.warn('[relatório coleta] captura principal falhou; tentando html2canvas:', e1); try{ img=await h2c(); }catch(e2){ console.warn('[relatório coleta] html2canvas também falhou:', e2); img=''; } }
+    const px=(lng,lat)=>{ const q=S.map.latLngToContainerPoint([lat,lng]); return [q.x/CAP, q.y/CAP]; };
+    const proj=op.projetar ? op.projetar(px, CAP, NORTE) : null;
+    const sbar=recScaleBar(MW);
+    restaurar();
+    return { img, fundo, proj, sbar, NORTE, temImagem:!!manter };
+  }catch(e){ restaurar(); throw e; }
+}
+// Desenha por cima da captura: contornos, micro zonas, subamostras e pontos.
+async function _cpRelDesenhar(src, MW, MH, fundo, fn){
+  let img=null;
+  if(src){ try{ img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('imagem do mapa inválida')); i.src=src; }); }catch(e){ img=null; } }
+  const W=img?img.naturalWidth:MW*3, H=img?img.naturalHeight:MH*3, k=W/MW;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle=fundo||'#ffffff'; ctx.fillRect(0,0,W,H);
+  if(img) ctx.drawImage(img,0,0,W,H);
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  fn(ctx,k);
+  return cv.toDataURL('image/png');
+}
+function _cpRelContorno(ctx, k, partes, cor, larg, tracejado, preench){
+  partes.forEach(p=>{
+    ctx.beginPath();
+    p.forEach(anel=>{ if(!anel||anel.length<2) return; anel.forEach((c,i)=>{ if(i) ctx.lineTo(c[0]*k,c[1]*k); else ctx.moveTo(c[0]*k,c[1]*k); }); ctx.closePath(); });
+    if(preench){ ctx.fillStyle=preench; ctx.fill('evenodd'); }
+    ctx.setLineDash(tracejado?tracejado.map(v=>v*k):[]);
+    ctx.strokeStyle=cor; ctx.lineWidth=larg*k; ctx.stroke();
+  });
+  ctx.setLineDash([]);
+}
+function _cpRelHex(c, a){ const h=String(c||'#7b3fe4'); const r=parseInt(h.slice(1,3),16), g=parseInt(h.slice(3,5),16), b=parseInt(h.slice(5,7),16); return 'rgba('+r+','+g+','+b+','+a+')'; }
+// Rótulos das amostras sem sobreposição: à direita do ponto; se não couber,
+// à esquerda, em cima ou embaixo (micro zonas: no centro primeiro).
+function _cpRelRotulosAmostras(itens, MW, MH, ocupados){
+  const postos=(ocupados||[]).slice(), out=[], M=2;
+  const livre=r=>r.x>=M && r.y>=M && r.x2<=MW-M && r.y2<=MH-M && postos.every(o=>r.x2<o.x || r.x>o.x2 || r.y2<o.y || r.y>o.y2);
+  itens.forEach(it=>postos.push({ x:it.x-4, y:it.y-4, x2:it.x+4, y2:it.y+4 }));
+  itens.forEach(it=>{
+    const w=Math.ceil(String(it.txt).length*6.1+8), h=14, cands=it.micro?[[it.x-w/2,it.y-h/2]]:[];
+    // em volta do ponto, cada vez mais longe (direita, esquerda, cima, baixo e diagonais)
+    [6,12,20,30,44].forEach(d=>cands.push([it.x+d,it.y-h/2],[it.x-d-w,it.y-h/2],[it.x-w/2,it.y-d-h],[it.x-w/2,it.y+d],
+      [it.x+d*0.7,it.y-d*0.7-h],[it.x+d*0.7,it.y+d*0.7],[it.x-d*0.7-w,it.y-d*0.7-h],[it.x-d*0.7-w,it.y+d*0.7]));
+    let r=null;
+    for(const c of cands){ const t={ x:c[0], y:c[1], x2:c[0]+w, y2:c[1]+h }; if(livre(t)){ r=t; break; } }
+    if(!r){ const c=cands[it.micro?1:0]; r={ x:Math.max(M,Math.min(MW-M-w,c[0])), y:Math.max(M,Math.min(MH-M-h,c[1])), x2:0, y2:0 }; r.x2=r.x+w; r.y2=r.y+h; }
+    postos.push(r); out.push({ r, it });
+  });
+  return out;
+}
+const _CP_REL_TEXTO_IDX={
+  ndmi:'NDMI: Índice de Umidade por Diferença Normalizada, é um índice espectral de sensoriamento remoto que mede o teor de água na vegetação.',
+  evi:'EVI: Índice de Vegetação Melhorado, é um indicador de sensoriamento remoto usado para avaliar o vigor e a densidade da vegetação, diferente do NDVI, ele tem menor saturação em áreas muito densas e maior correção de interferências do solo e da atmosfera.',
+  ndvi:'NDVI: Índice de Vegetação por Diferença Normalizada mede a densidade e a saúde da vegetação. É um dos índices mais utilizados no mercado.'
+};
+async function cpRelGerar(o){
+  const modelo=(o.modelo==='previa')?'previa':'coleta', c=_cpCamp();
+  if(modelo==='coleta' && !c){ toast('Selecione uma coleta.','wrn'); return; }
+  const capTela=_cpImgTela();
+  if(modelo==='previa' && !capTela){ toast('Abra uma imagem de satélite antes de gerar a prévia.','wrn'); return; }
+  const jpeg=(o.formato==='jpeg');
+  if(typeof html2canvas==='undefined' || (!jpeg && !(window.jspdf&&window.jspdf.jsPDF))){ toast('Não foi possível carregar o gerador de '+(jpeg?'imagem':'PDF')+'. Recarregue a página.','err'); return; }
+  if(!_cpPerimetro() && !_cpZonasDados().length && !(c&&(c.pontos.length||c.micro.length))){ toast('Não encontrei o perímetro nem as zonas deste talhão.','wrn'); return; }
+  cpPararClique();
+  const ld=S.linkData||{};
+  const produtor=o.produtor||ld.cliente||'', fazenda=o.fazenda||ld.fazenda||'', municipio=o.municipio||'', resp=o.resp||'', talhao=ld.talhao||'';
+  let logoSrc=null;
+  if(S.cpRel.logo==='cadastrada') logoSrc=S.consultorLogo||LOGO_DATA;
+  else if(S.cpRel.logo==='custom') logoSrc=S.cpRel.custom||S.consultorLogo||LOGO_DATA;
+  const zonas=_cpZonasDados(), perim=_cpPerimetro();
+  const comZonas=!!(modelo==='coleta' ? (c.usarZonas && zonas.length) : (zonas.length && c && (c.usarZonas||c.verZonas)));
+  const comAmostras=!!(c && (modelo==='coleta' || o.pontos) && (c.pontos.length || c.micro.length));
+  const areaTal=_satzAreaTalhao(zonas.reduce((a,z)=>a+z.ha,0));
+  const MW=660, MH=580;
+  showLoading(modelo==='coleta'?'Preparando o relatório da coleta…':'Preparando a prévia do índice…');
+  try{
+    const cap=await _cpRelCapturar({ MW, MH, comImagem:(modelo==='previa') || !!o.fundoIdx, geoms:_cpRelGeoms(c, comZonas, comAmostras),
+      projetar:(px, CAP, NORTE)=>{
+        const r={};
+        r.zonas=comZonas?zonas.map(z=>_satPreviaPoligonosPx(z.geom, CAP)):[];
+        r.perim=perim?perim.features.filter(f=>f&&f.geometry).map(f=>_satPreviaPoligonosPx(f.geometry, CAP)):[];
+        if(modelo==='coleta'){
+          if(comZonas) r.rotulos=o.rotulos?_satPreviaRotulos(zonas, CAP, MW, MH, [NORTE]):[];
+          else if(perim){
+            let maior=null, amax=-1;
+            perim.features.forEach(f=>{ const a=_polyHa(f.geometry); if(a>amax){ amax=a; maior=f.geometry; } });
+            r.rotulos=maior?_satPreviaRotulos([{ rot:talhao||'Talhão', ha:(areaTal!=null?areaTal:amax), geom:maior }], CAP, MW, MH, [NORTE]):[];
+            // rótulo único do talhão: maior, se couber inteiro dentro do perímetro
+            const q=r.rotulos[0];
+            if(q && !q.soNumero){
+              const E=1.7, big={ x:q.x-q.w*E/2, y:q.y-q.h*E/2, x2:q.x+q.w*E/2, y2:q.y+q.h*E/2 };
+              const livreN=big.x2<NORTE.x-4 || big.y>NORTE.y2+4;
+              if(livreN && _satPreviaPoligonosPx(maior, CAP).some(pp=>_satPreviaRetDentro(big, pp))) r.rotulos=[Object.assign({}, q, { w:q.w*E, h:q.h*E, esc:q.esc*E, r:big })];
+            }
+          }
+        }
+        if(comAmostras){
+          r.micro=c.micro.map(m=>{ let ct=null; try{ ct=turf.centroid(turf.feature(m.geometry)).geometry.coordinates; }catch(e){}
+            return { m, partes:_satPreviaPoligonosPx(m.geometry, CAP), sub:(m.sub||[]).map(sp=>px(sp[0],sp[1])), ct:ct?px(ct[0],ct[1]):null }; });
+          r.pontos=c.pontos.map(p=>({ p, xy:px(p.lng,p.lat) }));
+        }
+        return r;
+      } });
+    const pr=cap.proj||{}, fundo=cap.fundo, cor=(c&&c.cor)||'#7b3fe4';
+    setLoading('Montando as páginas…');
+    const esc=_smEsc, f2=v=>(v==null||!isFinite(v))?'—':v.toFixed(2), f6=v=>(+v).toFixed(6);
+    const pageW=1123, pageH=794, dataVal=new Date().toLocaleDateString('pt-BR');
+    const lab=tx=>'<div style="font-size:10px;letter-spacing:.12em;color:#8a8a8a;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'+tx+'</div>';
+    const line=(l,v)=>'<div style="margin:4px 0;font-size:12.5px;color:#222;line-height:1.35;"><b>'+l+'</b> '+v+'</div>';
+    const sep='border-top:1px solid #e2e2e2;padding-top:11px;';
+    const dadosHTML='<div>'+lab('Dados')
+      +line('Produtor:',esc(produtor||'—'))+line('Fazenda:',esc(fazenda||'—'))
+      +(municipio?line('Município:',esc(municipio)):'')+(talhao?line('Talhão:',esc(talhao)):'')
+      +(resp?line('Responsável:',esc(resp)):'')+'</div>';
+    const imRef=c&&c.imagem;
+    const coletaHTML=c?('<div style="'+sep+'">'+lab('Coleta')
+      +line('Nome:',esc(c.nome||'—'))+line('Tipo:',esc(_cpTipoTexto(c)||'—'))
+      +(c.data?line('Data:',esc(c.data.split('-').reverse().join('/'))):'')+(c.estadio?line('Estádio:',esc(c.estadio)):'')
+      +(imRef?line('Imagem de referência:',esc(_cpImgRefTexto(imRef))):'')+'</div>'):'';
+    const norteHTML=()=>{ const sat=(S.activeBase==='satelite')||cap.temImagem, nC='#000', sh=sat?'filter:drop-shadow(0 0 1.2px rgba(255,255,255,.95)) drop-shadow(0 0 1.2px rgba(255,255,255,.95));':'';
+      return '<div style="position:absolute;right:12px;top:10px;text-align:center;color:'+nC+';'+sh+'"><svg width="20" height="28" viewBox="0 0 20 28"><polygon points="10,0 16,15 10,11 4,15" fill="'+nC+'"/><line x1="10" y1="11" x2="10" y2="26" stroke="'+nC+'" stroke-width="1.4"/></svg><div style="font-size:11px;font-weight:700;line-height:1">N</div></div>'; };
+    const sb=cap.sbar;
+    const sbHTML=sb?('<div><div style="display:flex;width:'+sb.px+'px;height:7px;border:1px solid #000;box-sizing:border-box;"><div style="flex:1;background:#000"></div><div style="flex:1;background:#fff"></div></div>'
+      +'<div style="display:flex;justify-content:space-between;width:'+sb.px+'px;font-size:9px;color:#222;margin-top:1px;"><span>'+sb.t0+'</span><span>'+sb.tMid+'</span><span>'+sb.tEnd+'</span></div></div>'):'<div></div>';
+    const capIdx=capTela;
+    const anoImg=(capIdx&&/^\d{4}/.test(String(capIdx.data||'')))?String(capIdx.data).slice(0,4):String(new Date().getFullYear());
+    const atribHTML=cap.temImagem?'<div style="font-size:9px;color:#777;text-align:right;line-height:1.35;">Contém dados Copernicus Sentinel modificados ('+anoImg+').<br>Fonte: ESA / Copernicus Data Space Ecosystem.</div>':'';
+    const logoHTML=logoSrc?'<img src="'+logoSrc+'" style="height:66px;max-width:300px;object-fit:contain;display:block;">':'';
+    const rodape=[produtor,fazenda].filter(Boolean).map(esc).join(' · ')||'ConectGeo';
+    const rotZonasHTML=(lista)=>(lista||[]).map(r=>'<div style="position:absolute;left:'+(r.x-r.w/2).toFixed(1)+'px;top:'+(r.y-r.h/2).toFixed(1)+'px;width:'+r.w+'px;height:'+r.h+'px;box-sizing:border-box;'
+      +'background:rgba(40,42,38,.75);color:#fff;border-radius:'+(3*r.esc).toFixed(1)+'px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;white-space:nowrap;">'
+      +'<div style="font-size:'+(9*r.esc).toFixed(1)+'px;font-weight:700;">'+esc(r.z.rot||'—')+'</div>'
+      +(r.soNumero?'':'<div style="font-size:'+(7*r.esc).toFixed(1)+'px;">'+f2(r.z.ha)+' ha</div>')+'</div>').join('');
+    const legItem=(sw,tx)=>'<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#222;margin-top:7px;">'+sw+'<span>'+tx+'</span></div>';
+    const swLinha=(cr,larg,tr)=>'<span style="width:22px;height:12px;border:'+larg+'px '+(tr?'dashed':'solid')+' '+cr+';box-sizing:border-box;display:inline-block;flex-shrink:0;"></span>';
+    const swPonto='<span style="width:12px;height:12px;border-radius:50%;background:'+cor+';border:2px solid #fff;box-shadow:0 0 0 1px #888;display:inline-block;flex-shrink:0;margin:0 5px;"></span>';
+    const swMicro='<span style="width:22px;height:12px;border:1.6px dashed '+cor+';background:'+_cpRelHex(cor,.18)+';box-sizing:border-box;display:inline-block;flex-shrink:0;"></span>';
+    const pagina=(t)=>{
+      const headerHTML='<div style="position:absolute;left:0;top:0;width:'+pageW+'px;height:86px;">'
+        +'<div style="position:absolute;left:36px;top:8px;">'+logoHTML+'</div>'
+        +'<div style="position:absolute;left:200px;right:120px;top:'+(t.sub?14:22)+'px;text-align:center;font-size:19px;font-weight:700;color:#1f1f1f;line-height:1.25;">'+t.titulo
+        +(t.sub?'<div style="font-size:12px;font-weight:600;color:#666;margin-top:3px;">'+esc(t.sub)+'</div>':'')+'</div>'
+        +'<div style="position:absolute;right:36px;top:18px;font-size:11px;color:#888;text-align:right;">'+dataVal+'</div>'
+        +'<div style="position:absolute;left:28px;right:28px;bottom:6px;height:2px;background:#6fae3f;"></div></div>';
+      const corpo=t.corpo!=null?t.corpo:(
+        '<div style="position:absolute;left:28px;top:96px;width:'+MW+'px;height:'+MH+'px;border:1px solid #cfcabb;background:'+fundo+';overflow:hidden;">'
+        +(t.mapa?'<img src="'+t.mapa+'" style="width:100%;height:100%;object-fit:cover;display:block;">':'')+(t.sobre||'')+norteHTML()+'</div>'
+        +'<div style="position:absolute;left:28px;top:'+(96+MH+8)+'px;width:'+(MW+2)+'px;height:34px;display:flex;align-items:center;justify-content:space-between;">'+sbHTML+atribHTML+'</div>'
+        +'<div style="position:absolute;left:712px;top:96px;width:383px;height:580px;border:1px solid #444;border-radius:3px;padding:14px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:11px;overflow:hidden;">'+t.painel+'</div>');
+      const footerHTML='<div style="position:absolute;left:0;bottom:0;width:'+pageW+'px;height:30px;background:#4a4a4a;color:rgba(255,255,255,.82);font-size:10px;display:flex;align-items:center;justify-content:space-between;padding:0 36px;box-sizing:border-box;">'
+        +'<span>'+rodape+'</span><span>__PAG__</span></div>';
+      return headerHTML+corpo+footerHTML;
+    };
+    const paginas=[];
+    const amostras=comAmostras?c.pontos.map(p=>({ o:p, k:'p', lng:p.lng, lat:p.lat })).concat(c.micro.map(m=>{ let ct=[NaN,NaN]; try{ ct=turf.centroid(turf.feature(m.geometry)).geometry.coordinates; }catch(e){} return { o:m, k:'m', lng:ct[0], lat:ct[1] }; })).sort((a,b)=>(a.o.n||0)-(b.o.n||0)):[];
+    // pontos, micro zonas e rótulos das amostras (pág. 2 da coleta / prévia com pontos)
+    const desenharAmostras=(ctx,k)=>{
+      (pr.micro||[]).forEach(mm=>{ _cpRelContorno(ctx,k,mm.partes,cor,1.8,[4,3],_cpRelHex(cor,.18));
+        mm.sub.forEach(sp=>{ ctx.beginPath(); ctx.arc(sp[0]*k,sp[1]*k,2.6*k,0,Math.PI*2); ctx.fillStyle=cor; ctx.fill(); ctx.lineWidth=1*k; ctx.strokeStyle='#fff'; ctx.stroke(); }); });
+      (pr.pontos||[]).forEach(pp=>{ ctx.beginPath(); ctx.arc(pp.xy[0]*k,pp.xy[1]*k,4.6*k,0,Math.PI*2); ctx.fillStyle=cor; ctx.fill(); ctx.lineWidth=1.6*k; ctx.strokeStyle='#fff'; ctx.stroke(); });
+    };
+    const rotAmostrasHTML=()=>{
+      const itens=[];
+      (pr.pontos||[]).forEach(pp=>itens.push({ x:pp.xy[0], y:pp.xy[1], txt:pp.p.rotulo||'' }));
+      (pr.micro||[]).forEach(mm=>{ if(mm.ct) itens.push({ x:mm.ct[0], y:mm.ct[1], txt:mm.m.rotulo||'', micro:true }); });
+      return _cpRelRotulosAmostras(itens, MW, MH, [cap.NORTE]).map(q=>'<div style="position:absolute;left:'+q.r.x.toFixed(1)+'px;top:'+q.r.y.toFixed(1)+'px;width:'+(q.r.x2-q.r.x).toFixed(1)+'px;height:'+(q.r.y2-q.r.y).toFixed(1)+'px;box-sizing:border-box;'
+        +'background:'+cor+';color:#fff;border:1.2px solid #fff;border-radius:7px;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap;">'+esc(q.it.txt)+'</div>').join('');
+    };
+
+    if(modelo==='coleta'){
+      // ── página 1: zonas com os hectares, ou o perímetro inteiro ──
+      const mapa1=await _cpRelDesenhar(cap.img, MW, MH, fundo, (ctx,k)=>{
+        if(comZonas) (pr.zonas||[]).forEach(p=>_cpRelContorno(ctx,k,p,'#141612',1.5));
+        else (pr.perim||[]).forEach(p=>_cpRelContorno(ctx,k,p,'#141612',2.4));
+      });
+      const resumo1=comZonas
+        ? ('<div style="'+sep+'">'+lab('Área')+(areaTal!=null?line('Área do talhão:',f2(areaTal)+' ha'):'')+line('Total de zonas:',String(zonas.length))
+            +line('Soma das zonas:',f2(zonas.reduce((a,z)=>a+z.ha,0))+' ha')+'</div>')
+        : ('<div style="'+sep+'">'+lab('Área')+line('Área do talhão:',f2(areaTal)+' ha')+line('Coleta sobre:','o perímetro inteiro')+'</div>');
+      const leg1='<div style="'+sep+'">'+lab('Legenda')+legItem(swLinha('#141612',comZonas?1.6:2.4),comZonas?'Limite das zonas de manejo':'Perímetro do talhão')
+        +(cap.temImagem&&capIdx?legItem('<span style="width:22px;height:12px;background:linear-gradient(90deg,'+(SAT_PAL[_satIdxEfetivo(capIdx)]||SAT_PAL.evi).join(',')+');display:inline-block;flex-shrink:0;border:1px solid #999;box-sizing:border-box;"></span>','Fundo: '+esc(_satRotuloIdx(_satIdxEfetivo(capIdx)))+' · Sentinel-2'):'')+'</div>';
+      paginas.push(pagina({ titulo:comZonas?'MAPA DA COLETA — ZONAS':'MAPA DA COLETA — PERÍMETRO', sub:c.nome, mapa:mapa1,
+        sobre:rotZonasHTML(pr.rotulos), painel:dadosHTML+coletaHTML+resumo1+leg1 }));
+
+      // ── página 2: pontos amostrais ──
+      const mapa2=await _cpRelDesenhar(cap.img, MW, MH, fundo, (ctx,k)=>{
+        (pr.perim||[]).forEach(p=>_cpRelContorno(ctx,k,p,'#141612',2.2));
+        if(comZonas) (pr.zonas||[]).forEach(p=>_cpRelContorno(ctx,k,p,'rgba(20,22,18,.55)',1));
+        desenharAmostras(ctx,k);
+      });
+      const nPts=c.pontos.length, nMic=c.micro.length, nSub=c.micro.reduce((a,m)=>a+((m.sub||[]).length),0);
+      const resumo2='<div>'+lab('Amostragem')+line('Coleta:',esc(c.nome||'—'))+line('Tipo:',esc(_cpTipoTexto(c)||'—'))
+        +line('Amostras:',String(amostras.length)+(nMic?' ('+nPts+' ponto(s) e '+nMic+' micro zona(s) com '+nSub+' subamostra(s))':''))+'</div>';
+      const leg2='<div style="'+sep+'">'+lab('Legenda')+legItem(swPonto,'Ponto amostral')+(nMic?legItem(swMicro,'Micro zona (pontos menores = subamostras)'):'')
+        +legItem(swLinha('#141612',2.2),'Perímetro do talhão')+(comZonas?legItem(swLinha('rgba(20,22,18,.55)',1),'Limite das zonas'):'')+'</div>';
+      const linhaTab=a=>'<tr><td style="padding:3px 4px;font-weight:700;color:'+cor+';">'+esc(a.o.rotulo||'')+'</td><td style="padding:3px 4px;">'+esc(a.o.codigo||'')+'</td>'
+        +'<td style="padding:3px 4px;text-align:right;">'+(isFinite(a.lat)?f6(a.lat):'—')+'</td><td style="padding:3px 4px;text-align:right;">'+(isFinite(a.lng)?f6(a.lng):'—')+'</td>'
+        +'<td style="padding:3px 4px;">'+(a.k==='p'?'Ponto':'Micro ('+((a.o.sub||[]).length)+')')+'</td></tr>';
+      const cabTab='<tr style="background:#f1f3ee;color:#555;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;"><th style="padding:4px;text-align:left;">Amostra</th><th style="padding:4px;text-align:left;">Código</th><th style="padding:4px;text-align:right;">Latitude</th><th style="padding:4px;text-align:right;">Longitude</th><th style="padding:4px;text-align:left;">Forma</th></tr>';
+      const tabela=ls=>'<table style="width:100%;border-collapse:collapse;font-size:10.5px;color:#222;font-variant-numeric:tabular-nums;">'+cabTab+ls.map(linhaTab).join('')+'</table>';
+      const CABE=o.coords?Math.max(0, Math.floor((580-28-(nMic?250:228))/19.5)):0;
+      const naPag2=o.coords?amostras.slice(0,CABE):[], resto=o.coords?amostras.slice(CABE):[];
+      const tab2=o.coords&&amostras.length?('<div style="'+sep+'">'+lab('Coordenadas (graus decimais, WGS84)')+tabela(naPag2)
+        +(resto.length?'<div style="font-size:10px;color:#777;margin-top:5px;">Continua na próxima página ('+resto.length+' amostra(s)).</div>':'')+'</div>'):'';
+      paginas.push(pagina({ titulo:'PONTOS AMOSTRAIS', sub:c.nome, mapa:mapa2, sobre:rotAmostrasHTML(), painel:resumo2+leg2+tab2 }));
+      // continuação da tabela: duas colunas por página
+      const POR_COL=31;
+      for(let i=0;i<resto.length;i+=POR_COL*2){
+        const a1=resto.slice(i,i+POR_COL), a2=resto.slice(i+POR_COL,i+POR_COL*2);
+        const corpo='<div style="position:absolute;left:28px;top:100px;width:'+(pageW-56)+'px;display:flex;gap:28px;align-items:flex-start;">'
+          +'<div style="flex:1;">'+tabela(a1)+'</div><div style="flex:1;">'+(a2.length?tabela(a2):'')+'</div></div>';
+        paginas.push(pagina({ titulo:'PONTOS AMOSTRAIS — COORDENADAS', sub:c.nome+' (continuação)', corpo }));
+      }
+      if(!comAmostras){ /* sem amostras: a pág. 2 sai com o mapa e o aviso */ }
+    }else{
+      // ── prévia: a imagem do índice em tela ──
+      const idx=_satIdxEfetivo(capTela);
+      const mapaP=await _cpRelDesenhar(cap.img, MW, MH, fundo, (ctx,k)=>{
+        if(o.contorno){ if(comZonas) (pr.zonas||[]).forEach(p=>_cpRelContorno(ctx,k,p,'#141612',1.5)); else (pr.perim||[]).forEach(p=>_cpRelContorno(ctx,k,p,'#141612',2.2)); }
+        if(comAmostras) desenharAmostras(ctx,k);
+      });
+      const [a,m,dd]=String(capTela.data||'').split('-');
+      const quando=capTela.media?(String(capTela.rotulo||'Média de safras').replace(/^📊\s*/,'').replace(/\s·\s\d{1,2}:\d{2}$/,'')):(dd?dd+'/'+m+'/'+a:'');
+      const nomeIdx=(idx==='rgb')?'RGB — Cor natural':_satRotuloIdx(idx);
+      let imgHTML='<div style="'+sep+'">'+lab('Imagem')+line('Índice:',esc(nomeIdx))+line(capTela.media?'Composição:':'Data:',esc(quando||'—'))
+        +line('Satélite:','Sentinel-2')+(idx!=='rgb'?line('Escala:',S.sat.modo==='absoluto'?'Absoluta (faixa fixa)':'Relativa (contraste do talhão)'):'');
+      if(idx!=='rgb' && isFinite(S.sat.lo) && isFinite(S.sat.hi)){
+        const pal=SAT_PAL[idx]||SAT_PAL.evi, umid=(idx==='ndmi');
+        imgHTML+='<div style="margin-top:9px;height:12px;border:1px solid #999;box-sizing:border-box;background:linear-gradient(90deg,'+pal.join(',')+');"></div>'
+          +'<div style="display:flex;justify-content:space-between;font-size:10.5px;color:#444;margin-top:3px;"><span>'+S.sat.lo.toFixed(2)+' · '+(umid?'menos umidade':'baixo vigor')+'</span><span>'+(umid?'mais umidade':'alto vigor')+' · '+S.sat.hi.toFixed(2)+'</span></div>';
+      }
+      imgHTML+='</div>';
+      let media=null;
+      try{ if(idx!=='rgb'){ const gr=await _satRasterDaCaptura(capTela); const vs=_satValoresValidos(gr, _satBandaDe(gr, idx), _satMascaraTalhao(gr)); if(vs.length) media=vs.reduce((s2,x)=>s2+x,0)/vs.length; } }catch(e){}
+      const estHTML='<div style="'+sep+'">'+lab('No talhão')+(areaTal!=null?line('Área do talhão:',f2(areaTal)+' ha'):'')
+        +(media!=null?line(esc(_satRotuloIdx(idx))+' médio:',media.toFixed(2)):'')
+        +(c?line('Coleta:',esc(c.nome||'—')):'')+'</div>';
+      const textos=(idx==='rgb'||idx==='iv')?[]:_satMixLista(idx).map(k=>_CP_REL_TEXTO_IDX[k]).filter(Boolean);
+      const sobreHTML=textos.length?('<div style="'+sep+'font-size:10.5px;color:#555;line-height:1.45;">'+(_satEhMix(idx)?'<div style="margin-bottom:4px;"><b>Mescla:</b> média simples, pixel a pixel, dos índices abaixo.</div>':'')+textos.map(t=>'<div style="margin-bottom:4px;">'+esc(t).replace(/^(\w+):/,'<b>$1:</b>')+'</div>').join('')+'</div>'):'';
+      paginas.push(pagina({ titulo:'PRÉVIA DO ÍNDICE DE VEGETAÇÃO', sub:nomeIdx+(quando?' · '+quando:''), mapa:mapaP, sobre:comAmostras?rotAmostrasHTML():'',
+        painel:dadosHTML+imgHTML+estHTML+sobreHTML }));
+    }
+
+    // ── render e saída ──
+    const total=paginas.length, telas=[];
+    for(let i=0;i<total;i++){
+      setLoading('Gerando a página '+(i+1)+' de '+total+'…');
+      const page=document.createElement('div');
+      page.style.cssText='position:fixed;left:-99999px;top:0;width:'+pageW+'px;height:'+pageH+'px;background:#fff;font-family:Arial,sans-serif;color:#222;overflow:hidden;';
+      page.innerHTML=paginas[i].replace('__PAG__', (i+1)+' / '+total);
+      document.body.appendChild(page);
+      await new Promise(r=>setTimeout(r,120));
+      try{ telas.push(await html2canvas(page,{ scale:3, logging:false, backgroundColor:'#ffffff', useCORS:true, allowTaint:true })); }
+      finally{ try{ document.body.removeChild(page); }catch(e){} }
+    }
+    const nome=_nomeArquivo(modelo==='coleta'?'Relatório da coleta':'Prévia do índice', c?c.nome:'', produtor, fazenda, talhao);
+    const blobJpg=cv=>new Promise((res,rej)=>{ try{ cv.toBlob(b=>b?res(b):rej(new Error('falha ao gerar a imagem')),'image/jpeg',0.95); }catch(e){ rej(e); } });
+    if(jpeg){
+      if(telas.length===1) _baixarBlob(await blobJpg(telas[0]), nome+'.jpg');
+      else if(typeof JSZip!=='undefined'){
+        const zip=new JSZip();
+        for(let i=0;i<telas.length;i++) zip.file(nome+' - página '+(i+1)+'.jpg', await blobJpg(telas[i]));
+        _baixarBlob(await zip.generateAsync({ type:'blob' }), nome+'.zip');
+      }else{ for(let i=0;i<telas.length;i++) _baixarBlob(await blobJpg(telas[i]), nome+' - página '+(i+1)+'.jpg'); }
+    }else{
+      const doc=new window.jspdf.jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+      telas.forEach((cv,i)=>{ if(i) doc.addPage(); doc.addImage(cv.toDataURL('image/jpeg',0.98),'JPEG',0,0,297,210,undefined,'SLOW'); });
+      doc.save(nome+'.pdf');
+    }
+    hideLoading();
+    toast((modelo==='coleta'?'Relatório da coleta':'Prévia do índice')+' gerado ('+(jpeg?(telas.length>1?'imagens JPEG em .zip':'imagem JPEG'):'PDF')+').','ok');
+  }catch(err){
+    hideLoading();
+    toast('Erro ao gerar o relatório: '+(err&&err.message||err),'err'); console.error(err);
+  }finally{
+    try{ cpDesenhar(); }catch(e){}
+  }
+}
 if(typeof module!=='undefined')module.exports={cpRotaOrdenar,cpSubamostras,cpEscolherExtremos,cpParaGeoJSON,_cpRenumerar,CP};
 </script>
 
