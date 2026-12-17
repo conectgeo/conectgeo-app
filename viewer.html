@@ -1368,7 +1368,7 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
       </label>
       <div id="pdf-capa-opts" style="display:none;">
         <div class="capa-opts">
-          <div class="capa-opt sel" data-capa="fundo">
+          <div class="capa-opt" data-capa="fundo">
             <div class="logo-opt-radio"></div>
             <div class="logo-opt-txt"><strong data-i18n="capaFundoT">Mapa com fundo</strong><span data-i18n="capaFundo">Imagem de satélite</span></div>
           </div>
@@ -1376,7 +1376,7 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
             <div class="logo-opt-radio"></div>
             <div class="logo-opt-txt"><strong data-i18n="capaContT">Mapa sem fundo</strong><span data-i18n="capaCont">Só o contorno das zonas</span></div>
           </div>
-          <div class="capa-opt" data-capa="nenhum">
+          <div class="capa-opt sel" data-capa="nenhum">
             <div class="logo-opt-radio"></div>
             <div class="logo-opt-txt"><strong data-i18n="capaNadaT">Sem mapa</strong><span data-i18n="capaNada">Só a capa</span></div>
           </div>
@@ -3748,9 +3748,9 @@ function _capaDataPadrao(){
 }
 function _capaLerPrefs(){ try{ const j=JSON.parse(localStorage.getItem(_CAPA_LS)||'null'); return (j&&typeof j==='object')?j:{}; }catch(e){ return {}; } }
 function _capaGravarPrefs(o){ try{ localStorage.setItem(_CAPA_LS, JSON.stringify(o)); }catch(e){} }
-function _capaModoSel(){ const o=document.querySelector('#pdf-capa-opts .capa-opt.sel'); return (o&&o.dataset.capa)||'fundo'; }
+function _capaModoSel(){ const o=document.querySelector('#pdf-capa-opts .capa-opt.sel'); return (o&&o.dataset.capa)||'nenhum'; }
 function _capaEscolherModo(m){
-  const ok=['fundo','contorno','nenhum'].includes(m)?m:'fundo';
+  const ok=['fundo','contorno','nenhum'].includes(m)?m:'nenhum';
   document.querySelectorAll('#pdf-capa-opts .capa-opt').forEach(o=>o.classList.toggle('sel',o.dataset.capa===ok));
 }
 function _capaAtualizarUI(){
@@ -3759,27 +3759,28 @@ function _capaAtualizarUI(){
   if(op) op.style.display=on?'':'none';
   if(tg) tg.classList.toggle('sel',on);
 }
-// ao abrir o modal: volta à última escolha (capa sim/não, tipo e título); a data é sempre a do mês atual
+// ao abrir o modal: capa sempre desligada, com "Sem mapa" pronto; volta o último título; a data é sempre a do mês atual
 function _capaPrepararModal(){
   const cb=document.getElementById('pdf-capa'); if(!cb) return;
   const p=_capaLerPrefs();
-  cb.checked=!!p.on;
-  _capaEscolherModo(p.modo||'fundo');
+  cb.checked=false;
+  _capaEscolherModo('nenhum');
   const ti=document.getElementById('pdf-capa-titulo'); if(ti) ti.value=(p.titulo&&String(p.titulo).trim())||t('capaTitPad');
   const da=document.getElementById('pdf-capa-data'); if(da) da.value=_capaDataPadrao();
   _capaAtualizarUI();
 }
-// escolha feita no modal (null = sem capa); guarda para a próxima vez
+// escolha feita no modal (null = sem capa); guarda só o título para a próxima vez
 function _capaOpcoes(){
   const cb=document.getElementById('pdf-capa'); if(!cb) return null;
   const modo=_capaModoSel();
   const titulo=((document.getElementById('pdf-capa-titulo')||{}).value||'').trim()||t('capaTitPad');
   const data=((document.getElementById('pdf-capa-data')||{}).value||'').trim()||_capaDataPadrao();
-  _capaGravarPrefs({ on:!!cb.checked, modo, titulo:(titulo===t('capaTitPad')?'':titulo) });
+  _capaGravarPrefs({ titulo:(titulo===t('capaTitPad')?'':titulo) });
   return cb.checked ? { modo, titulo, data } : null;
 }
 (function(){
-  const cb=document.getElementById('pdf-capa'); if(cb) cb.addEventListener('change',_capaAtualizarUI);
+  // ao ligar a capa, já marca "Sem mapa" (o usuário pode trocar depois)
+  const cb=document.getElementById('pdf-capa'); if(cb) cb.addEventListener('change',()=>{ if(cb.checked) _capaEscolherModo('nenhum'); _capaAtualizarUI(); });
   document.querySelectorAll('#pdf-capa-opts .capa-opt').forEach(o=>o.addEventListener('click',()=>_capaEscolherModo(o.dataset.capa)));
 })();
 
@@ -3934,7 +3935,7 @@ function _capaColuna(isLand, comMapa, W, H){
   return { x:64, w:isLand?600:666, y:0, h:H };
 }
 // monta a página da capa (mesmo tamanho e orientação das páginas do relatório)
-// texto principal no meio da área; logo do cadastro embaixo, centralizada na coluna do texto
+// texto principal no meio da área; logo do cadastro embaixo (no meio da coluna do texto com mapa, no meio da página sem mapa)
 function _capaHTML(opt, info, mapa, pixels, logoDim){
   const E=_capaEsc, isLand=info.isLand, W=info.pageW, H=info.pageH;
   const vazio=v=>{ const x=String(v==null?'':v).trim(); return !x || x==='—'; };
@@ -3958,13 +3959,14 @@ function _capaHTML(opt, info, mapa, pixels, logoDim){
     const pw=isLand?520:420, ph=isLand?560:452;
     h+='<img src="'+pixels+'" style="position:absolute;right:0;top:0;width:'+pw+'px;height:'+ph+'px;display:block;">';
   }
-  // logo do cadastro do consultor: embaixo, maior, no meio da coluna do texto
+  // logo do cadastro do consultor: embaixo, maior; com mapa fica no meio da coluna do texto, sem mapa no meio da página
   const caixa=(comMapa && !isLand)?{w:220,h:80,b:20}:{w:240,h:96,b:56};
+  const lx=comMapa?col.x:0, lwArea=comMapa?col.w:W;
   let reserva=56;
   if(logo){
     let lw=caixa.w, lh=caixa.h;
     if(logoDim && logoDim.w>0 && logoDim.h>0){ const f=Math.min(caixa.w/logoDim.w, caixa.h/logoDim.h); lw=Math.round(logoDim.w*f); lh=Math.round(logoDim.h*f); }
-    h+='<div style="position:absolute;left:'+col.x+'px;width:'+col.w+'px;top:'+(col.y+col.h-caixa.b-caixa.h)+'px;height:'+caixa.h+'px;display:flex;align-items:flex-end;justify-content:center;">'
+    h+='<div style="position:absolute;left:'+lx+'px;width:'+lwArea+'px;top:'+(col.y+col.h-caixa.b-caixa.h)+'px;height:'+caixa.h+'px;display:flex;align-items:flex-end;justify-content:center;">'
       +'<img src="'+logo+'" style="width:'+lw+'px;height:'+lh+'px;display:block;"></div>';
     reserva=caixa.b+caixa.h+24;
   }
