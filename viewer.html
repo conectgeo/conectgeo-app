@@ -4325,7 +4325,10 @@ async function generatePDF(nutrients){
       // right panel
       const lab=(tx)=>'<div style="font-size:10px;letter-spacing:.14em;color:#8a8a8a;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'+tx+'</div>';
       const line=(l,v)=>'<div style="margin:4px 0;font-size:12px;color:#222;line-height:1.35;"><b>'+l+'</b> '+v+'</div>';
+      // "Área Total" = área do(s) talhão(ões) pela regra da plataforma (mesmo total do
+      // cadastro do cliente), igual ao relatório de recomendação. Sem ela, soma das zonas.
       const areaTot=(function(){
+        try{ const ap=_recAreaTalhoesPlataforma(); if(ap!=null && ap>0) return ap; }catch(e){}
         let a=0;
         try{ if(S.layer){ S.layer.eachLayer(L=>{ try{ if(L.feature) a+=zoneHa(L.feature); }catch(e){} }); } }catch(e){}
         if(S.extras) S.extras.forEach(ex=>{ try{ if(ex.geo && ex.geo.features) ex.geo.features.forEach(f=>{ a+=zoneHa(f); }); }catch(e){} });
@@ -5735,7 +5738,7 @@ function recComputeStats(col){
   let areaTalhoes=null; try{ areaTalhoes=_recAreaTalhoesPlataforma(); }catch(e){ areaTalhoes=null; }
   return {col,mn,mx,taxa,totalIns,totalHa,areaTot,areaTalhoes,buckets,totBucketHa};
 }
-// "Área Total" do relatório de recomendação = área do(s) talhão(ões) pela regra da
+// "Área Total" dos relatórios de recomendação e de nutrientes (Padrão) = área do(s) talhão(ões) pela regra da
 // plataforma — o mesmo total do cadastro do cliente: a área gravada de cada talhão
 // (perímetro, se houver; senão a soma das zonas). Talhão sem área gravada: perímetro
 // ou soma das zonas (atributo "Area (ha)" ou geometria). Legenda e total do insumo
