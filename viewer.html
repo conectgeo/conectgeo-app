@@ -5735,7 +5735,25 @@ function recComputeStats(col){
   const buckets=recBuckets(allRecs, mn, mx, 5);
   const taxa=totalHa>0?totalIns/totalHa:0;
   const totBucketHa=buckets.reduce((s,b)=>s+b.ha,0)||1;
-  return {col,mn,mx,taxa,totalIns,totalHa,areaTot,buckets,totBucketHa};
+  let areaTalhoes=null; try{ areaTalhoes=_recAreaTalhoesPlataforma(); }catch(e){ areaTalhoes=null; }
+  return {col,mn,mx,taxa,totalIns,totalHa,areaTot,areaTalhoes,buckets,totBucketHa};
+}
+// "Área Total" do relatório de recomendação = área do(s) talhão(ões) pela regra da
+// plataforma — o mesmo total do cadastro do cliente: a área gravada de cada talhão
+// (perímetro, se houver; senão a soma das zonas). Talhão sem área gravada: perímetro
+// ou soma das zonas (atributo "Area (ha)" ou geometria). Legenda e total do insumo
+// continuam por zona.
+function _recAreaTalhoesPlataforma(){
+  const somaZonas=feats=>{ let a=0; (feats||[]).forEach(f=>{ if(!_isPoly(f)) return; let h=0; try{ h=_satzHaPlataforma(f); }catch(e){ h=0; } if(h>0) a+=h; }); return a; };
+  let hp=Number(S.linkData && S.linkData.hectares);
+  if(!(hp>0)){
+    hp=0;
+    try{ if(S.modeloB && S.modeloB.perimetro) hp=Number(_perimetroAreaOficial(S.modeloB.perimetro))||0; }catch(e){ hp=0; }
+    if(!(hp>0)) hp=somaZonas(S.geoData && S.geoData.features);
+  }
+  let total=hp;
+  (S.extras||[]).forEach(ex=>{ let h=Number(ex && ex.hectares); if(!(h>0)) h=somaZonas(ex && ex.geo && ex.geo.features); total+=h; });
+  return total>0 ? Math.round(total*100)/100 : null;
 }
 
 // nome do insumo para o título: remove sufixo de unidade (ha, kg, kg/ha…) e normaliza fórmulas
@@ -5916,7 +5934,7 @@ async function generateRecPDF(insumos){
       const dadosHTML='<div>'+lab('Dados')
         +line('Cliente:',cliente)+line('Região:',regiao)
         +(talhao?line('Talhão:',talhao):'')
-        +line('Área Total:',st.areaTot.toFixed(2)+' ha')
+        +line('Área Total:',(st.areaTalhoes!=null?st.areaTalhoes:st.areaTot).toFixed(2)+' ha')
         +(resp?line('Responsável:',resp):'')+'</div>';
       const statHTML='<div style="border-top:1px solid #e2e2e2;padding-top:13px;">'+lab('Estatísticas')
         +line('Dose Mínima (kg):',recFmt(st.mn))+line('Dose Máxima (kg):',recFmt(st.mx))
@@ -14130,7 +14148,7 @@ async function buildExtras(allTokens){
           }
         }catch(e){}
       }
-      return { nome, ex:{ nome, token:tok, geo, joinGeo:_zoneField(geo.features&&geo.features[0]&&geo.features[0].properties), rows, fields, sheetZone, depthCol, coleta, hasColeta: !!(coleta.raster||coleta.pontos||coleta.zonas), bounds, _nut:null, _empty:null, _cmpL:null, _cmpR:null, _zonaLabels:[], _valLabels:[], rec:{rows:recRows,fields:recFields,zone:recZone,insumoCols:recInsumoCols,url:recUrl,_layer:null,_dirty:false,_fromDivisor:recDoDivisor} } };
+      return { nome, ex:{ nome, token:tok, hectares:(Number(data.hectares)||0), geo, joinGeo:_zoneField(geo.features&&geo.features[0]&&geo.features[0].properties), rows, fields, sheetZone, depthCol, coleta, hasColeta: !!(coleta.raster||coleta.pontos||coleta.zonas), bounds, _nut:null, _empty:null, _cmpL:null, _cmpR:null, _zonaLabels:[], _valLabels:[], rec:{rows:recRows,fields:recFields,zone:recZone,insumoCols:recInsumoCols,url:recUrl,_layer:null,_dirty:false,_fromDivisor:recDoDivisor} } };
     }catch(e){ return null; }
   }
   // carrega TODOS os talhões em paralelo (muito mais rápido que em série)
