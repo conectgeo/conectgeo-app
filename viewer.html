@@ -3918,20 +3918,37 @@ function _capaPixels(W,H,k){
   g.globalAlpha=1;
   try{ return cv.toDataURL('image/png'); }catch(e){ return null; }
 }
+// tamanho natural da logo do cadastro (para ampliá-la sem distorcer)
+function _capaMedirLogo(src){
+  return new Promise(res=>{
+    if(!src) return res(null);
+    const im=new Image(); let fim=false; const ok=v=>{ if(!fim){ fim=true; res(v); } };
+    im.onload=()=>ok(im.naturalWidth&&im.naturalHeight?{w:im.naturalWidth,h:im.naturalHeight}:null);
+    im.onerror=()=>ok(null); setTimeout(()=>ok(null),1500);
+    im.src=src;
+  });
+}
+// coluna do texto principal em cada layout (x, largura, topo e altura da área)
+function _capaColuna(isLand, comMapa, W, H){
+  if(comMapa) return isLand ? { x:64, w:408, y:0, h:H } : { x:64, w:666, y:0, h:560 };
+  return { x:64, w:isLand?600:666, y:0, h:H };
+}
 // monta a página da capa (mesmo tamanho e orientação das páginas do relatório)
-function _capaHTML(opt, info, mapa, pixels){
+// texto principal no meio da área; logo do cadastro embaixo, centralizada na coluna do texto
+function _capaHTML(opt, info, mapa, pixels, logoDim){
   const E=_capaEsc, isLand=info.isLand, W=info.pageW, H=info.pageH;
   const vazio=v=>{ const x=String(v==null?'':v).trim(); return !x || x==='—'; };
   const produtor=vazio(info.produtor)?'':String(info.produtor).trim();
   const faz=vazio(info.fazenda)?'':String(info.fazenda).trim(), tal=vazio(info.talhoes)?'':String(info.talhoes).trim();
   const linha2=(faz && tal && faz.toLowerCase().indexOf(tal.toLowerCase())<0) ? (faz+' · '+tal) : (faz||tal);
   const resp=vazio(info.resp)?'':String(info.resp).trim();
-  const logo=S.consultorLogo||null, nome=String(S.consultorNome||'').trim();
+  const logo=S.consultorLogo||null;
   const comMapa=!!mapa;
+  const col=_capaColuna(isLand, comMapa, W, H);
   let h='';
   // mapa (painel à direita na paisagem; faixa de baixo no retrato)
   if(comMapa){
-    const px=isLand?520:0, py=isLand?0:520, pw=isLand?603:W, ph=isLand?H:(H-520);
+    const px=isLand?520:0, py=isLand?0:560, pw=isLand?603:W, ph=isLand?H:(H-560);
     const nc=mapa.claro?'#FFFFFF':'#2B2E28';
     h+='<img src="'+mapa.url+'" style="position:absolute;left:'+px+'px;top:'+py+'px;width:'+pw+'px;height:'+ph+'px;display:block;">';
     h+='<div style="position:absolute;right:40px;top:'+(py+(isLand?40:24))+'px;text-align:center;color:'+nc+';">'
@@ -3941,33 +3958,28 @@ function _capaHTML(opt, info, mapa, pixels){
     const pw=isLand?520:420, ph=isLand?560:452;
     h+='<img src="'+pixels+'" style="position:absolute;right:0;top:0;width:'+pw+'px;height:'+ph+'px;display:block;">';
   }
-  // marca do consultor (logo e nome do cadastro)
-  const larg=isLand?(comMapa?408:600):666;
-  if(logo||nome){
-    h+='<div style="position:absolute;left:64px;top:50px;max-width:'+larg+'px;display:flex;align-items:center;gap:12px;">'
-      +(logo?'<img src="'+logo+'" style="max-height:48px;max-width:180px;object-fit:contain;display:block;">':'')
-      +(nome?'<span style="font-size:18px;line-height:1.2;color:#4A4F47;">'+E(nome)+'</span>':'')
-      +'</div>';
+  // logo do cadastro do consultor: embaixo, maior, no meio da coluna do texto
+  const caixa=(comMapa && !isLand)?{w:220,h:80,b:20}:{w:240,h:96,b:56};
+  let reserva=56;
+  if(logo){
+    let lw=caixa.w, lh=caixa.h;
+    if(logoDim && logoDim.w>0 && logoDim.h>0){ const f=Math.min(caixa.w/logoDim.w, caixa.h/logoDim.h); lw=Math.round(logoDim.w*f); lh=Math.round(logoDim.h*f); }
+    h+='<div style="position:absolute;left:'+col.x+'px;width:'+col.w+'px;top:'+(col.y+col.h-caixa.b-caixa.h)+'px;height:'+caixa.h+'px;display:flex;align-items:flex-end;justify-content:center;">'
+      +'<img src="'+logo+'" style="width:'+lw+'px;height:'+lh+'px;display:block;"></div>';
+    reserva=caixa.b+caixa.h+24;
   }
-  // título e identificação
-  const topo=comMapa?140:(isLand?236:430);
+  // texto principal: no meio da área (mesma folga em cima e embaixo, para não encostar na logo)
   const tt=comMapa?(isLand?34:32):(isLand?44:42);
-  h+='<div style="position:absolute;left:64px;top:'+topo+'px;width:'+larg+'px;">'
+  const bloco=''
     +'<div style="font-size:12px;font-weight:bold;letter-spacing:2.4px;text-transform:uppercase;color:#4E8F1D;">'+E(t('capaKicker'))+'</div>'
     +'<div style="margin-top:14px;font-size:'+tt+'px;line-height:1.15;font-weight:bold;color:#1E211C;">'+E(opt.titulo)+'</div>'
     +'<div style="margin-top:20px;width:'+(comMapa?48:56)+'px;height:'+(comMapa?3:4)+'px;background:#7CC242;"></div>'
-    +(produtor?'<div style="margin-top:'+(comMapa?30:44)+'px;font-size:'+(comMapa?24:26)+'px;font-weight:bold;color:#1E211C;">'+E(produtor)+'</div>':'<div style="margin-top:'+(comMapa?30:44)+'px;"></div>')
+    +(produtor?'<div style="margin-top:'+(comMapa?30:40)+'px;font-size:'+(comMapa?24:26)+'px;font-weight:bold;color:#1E211C;">'+E(produtor)+'</div>':'<div style="margin-top:'+(comMapa?30:40)+'px;"></div>')
     +(linha2?'<div style="margin-top:6px;font-size:16px;color:#3D423A;">'+E(linha2)+'</div>':'')
     +'<div style="margin-top:6px;font-size:14px;color:#5F655B;">'+E(opt.data)+'</div>'
-    +((resp && comMapa && !isLand)?'<div style="margin-top:22px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#5F655B;">'+E(t('capaResp'))+'</div><div style="margin-top:4px;font-size:14px;font-weight:bold;color:#1E211C;">'+E(resp)+'</div>':'')
-    +'</div>';
-  // responsável técnico só quando preenchido
-  if(resp && !(comMapa && !isLand)){
-    const blocoResp='<div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#5F655B;">'+E(t('capaResp'))+'</div><div style="margin-top:4px;font-size:14px;font-weight:bold;color:#1E211C;">'+E(resp)+'</div>';
-    h+= comMapa
-      ? '<div style="position:absolute;left:64px;bottom:56px;width:'+larg+'px;">'+blocoResp+'</div>'
-      : '<div style="position:absolute;left:64px;right:64px;bottom:64px;padding-top:16px;border-top:1px solid #E4E7E0;">'+blocoResp+'</div>';
-  }
+    +(resp?'<div style="margin-top:22px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#5F655B;">'+E(t('capaResp'))+'</div><div style="margin-top:4px;font-size:14px;font-weight:bold;color:#1E211C;">'+E(resp)+'</div>':'');
+  h+='<div style="position:absolute;left:'+col.x+'px;width:'+col.w+'px;top:'+col.y+'px;height:'+col.h+'px;box-sizing:border-box;padding:'+reserva+'px 0;display:flex;flex-direction:column;justify-content:center;">'
+    +'<div>'+bloco+'</div></div>';
   return h;
 }
 async function _capaGerarCanvas(opt, info){
@@ -3975,14 +3987,15 @@ async function _capaGerarCanvas(opt, info){
   const isLand=info.isLand, k=Math.min(3,Math.max(2,+info.escala||2.5));
   let mapa=null, pixels=null;
   if(opt.modo==='fundo' || opt.modo==='contorno'){
-    const box=isLand?{w:603,h:info.pageH,pad:{l:48,r:48,t:100,b:64}}:{w:info.pageW,h:info.pageH-520,pad:{l:64,r:64,t:56,b:48}};
+    const box=isLand?{w:603,h:info.pageH,pad:{l:48,r:48,t:100,b:64}}:{w:info.pageW,h:info.pageH-560,pad:{l:64,r:64,t:52,b:40}};
     try{ mapa=await _capaMapaImagem(opt.modo, box.w, box.h, k, box.pad); }catch(e){ console.warn('[capa] mapa:',e); mapa=null; }
     if(mapa && mapa.semSat){ try{ toast(t('capaSemSat'),'wrn',8000); }catch(e){} }
   }
   if(!mapa) pixels=_capaPixels(isLand?520:420, isLand?560:452, k);
+  let logoDim=null; try{ logoDim=await _capaMedirLogo(S.consultorLogo||null); }catch(e){}
   const page=document.createElement('div');
   page.style.cssText='position:fixed;left:-99999px;top:0;width:'+info.pageW+'px;height:'+info.pageH+'px;background:#fff;font-family:Arial,sans-serif;color:#1E211C;overflow:hidden;';
-  page.innerHTML=_capaHTML(opt, info, mapa, pixels);
+  page.innerHTML=_capaHTML(opt, info, mapa, pixels, logoDim);
   document.body.appendChild(page);
   try{
     await Promise.all([...page.querySelectorAll('img')].map(im=>(im.complete&&im.naturalWidth)?null:new Promise(r=>{ im.onload=im.onerror=r; setTimeout(r,3000); })));
@@ -4563,8 +4576,6 @@ async function carregarBrandingConsultor(token){
     if(!sb || !token) return;
     const { data } = await sb.rpc('get_consultor_branding',{ p_token: token });
     const b = (typeof data==='string') ? JSON.parse(data) : data;
-    // nome do consultor/empresa do cadastro (usado na capa do relatório)
-    if(b && !b.erro){ const nm=[b.empresa,b.nome_empresa,b.nome_fantasia,b.razao_social,b.nome_completo,b.nome].find(v=>v!=null&&String(v).trim()); if(nm) S.consultorNome=String(nm).trim(); }
     if(!b || b.erro || !b.logo_url) return;
     // cabeçalho do link
     const img=document.getElementById('logo-img');
