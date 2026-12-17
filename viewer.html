@@ -611,6 +611,62 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
 .map-legend .ml-bar{height:13px;border-radius:5px;margin-bottom:5px;}
 .map-legend .ml-ticks{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);}
 
+/* ═══ CELULAR (telas até 760 px): mapa em tela cheia e painel em gaveta que sobe de baixo.
+   As peças novas ficam escondidas no computador; as regras abaixo só valem com a tela estreita. ═══ */
+#mob-peek,#mob-fit,#mob-tal{display:none;}
+@media (max-width:760px){
+  header{height:52px;padding:0 12px;}
+  .logo{gap:8px;min-width:0;}
+  .logo img{height:32px;}
+  .logo-main{font-size:16px;}
+  .logo-sub{font-size:8px;letter-spacing:.14em;}
+  .hdr-right .spill{display:none;}
+  #mob-tal{display:flex;align-items:center;gap:6px;max-width:46vw;padding:6px 11px;border-radius:30px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);font-size:11px;color:rgba(255,255,255,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #mob-tal::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--leaf);flex-shrink:0;}
+  #mob-tal:empty{display:none;}
+  .sb-toggle{display:none !important;}
+  .workspace{display:block;}
+  .map-wrap{position:absolute;inset:0;}
+  .map-host,#map{min-height:0;}
+  .sidebar,body.sb-collapsed .sidebar{display:flex;position:absolute;left:0;right:0;bottom:0;width:auto;height:var(--mob-peek-h,190px);z-index:1200;border-right:0;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.2);overflow:hidden;transition:height .25s ease;}
+  body.mob-aberta .sidebar{height:var(--mob-aberta-h,62vh);overflow-y:auto;overscroll-behavior:contain;}
+  #mob-peek{display:flex;flex-direction:column;gap:10px;position:sticky;top:0;z-index:5;flex-shrink:0;background:var(--surface);padding:0 16px 14px;border-bottom:1px solid var(--border);border-radius:18px 18px 0 0;}
+  .mob-alca{display:flex;align-items:center;justify-content:center;width:100%;height:26px;margin-bottom:-4px;border:0;background:transparent;cursor:pointer;padding:0;}
+  .mob-alca span{display:block;width:38px;height:5px;border-radius:3px;background:var(--border2);}
+  .mob-linha{display:none;gap:8px;}
+  #mob-peek[data-modo="nut"] #mob-linha-nut,#mob-peek[data-modo="rec"] #mob-linha-rec{display:flex;}
+  .mob-campo{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0;}
+  .mob-campo.mob-prof{flex:0 0 132px;}
+  .mob-campo.mob-prof[hidden]{display:none;}
+  .mob-rot{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+  #mob-peek select{height:44px;padding:0 34px 0 12px;font-size:13px;font-weight:700;color:var(--ink);border-radius:9px;text-overflow:ellipsis;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236a6e64' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;}
+  .mob-titulo{display:none;font-size:14px;font-weight:700;color:var(--ink);}
+  #mob-peek[data-modo="outro"] .mob-titulo{display:block;}
+  .mob-legenda{display:flex;flex-direction:column;gap:5px;}
+  .mob-legenda[hidden]{display:none;}
+  .mob-leg-bar{height:10px;border-radius:5px;}
+  .mob-leg-ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);}
+  .mob-dica{align-self:center;border:0;background:transparent;padding:2px 0;font-size:11px;color:var(--muted);cursor:pointer;text-align:center;}
+  body.mob-aberta #mob-peek .mob-legenda,body.mob-aberta #mob-peek .mob-dica{display:none;}
+  .mode-switch{top:10px;left:10px;right:10px;transform:none;flex-direction:row;overflow-x:auto;scrollbar-width:none;}
+  .mode-switch::-webkit-scrollbar{display:none;}
+  .mode-btn{flex:1 0 auto;justify-content:center;padding:9px 8px;font-size:11.5px;gap:5px;}
+  .leaflet-control-zoom{display:none;}
+  #mob-fit{display:flex;align-items:center;justify-content:center;position:absolute;right:12px;bottom:calc(var(--mob-sheet-h,190px) + 12px);z-index:640;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.22);cursor:pointer;color:var(--ink);transition:bottom .25s ease;}
+  .basemap-float{right:auto;left:12px;bottom:calc(var(--mob-sheet-h,190px) + 12px);transition:bottom .25s ease;}
+  .multi-legend{bottom:calc(var(--mob-sheet-h,190px) + 66px);max-height:24vh;max-width:60vw;font-size:11px;}
+  .sat-legenda-map{bottom:calc(var(--mob-sheet-h,190px) + 66px);}
+  .rec-edit-float,.coord-search{top:64px;}
+  .toast-wrap{left:10px;right:10px;bottom:calc(var(--mob-sheet-h,190px) + 10px);}
+  .toast{min-width:0;}
+  .modal-bg{padding:0;}
+  .modal{max-width:none;width:100%;height:100%;max-height:100%;border-radius:0;}
+  .modal-head{padding:16px 18px;}
+  .modal-body{padding:16px 18px;}
+  .modal-foot{padding:12px 18px;}
+  .logo-opts{grid-template-columns:1fr;}
+  .modal-meta{grid-template-columns:1fr;}
+}
 </style>
 </head>
 <body>
@@ -633,12 +689,27 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
   <div class="hdr-right">
     <div class="spill"><div class="sdot" id="sd-geo"></div><span id="st-geo">Zonas</span></div>
     <div class="spill"><div class="sdot" id="sd-csv"></div><span id="st-csv">Análises</span></div>
+    <div id="mob-tal"></div>
   </div>
 </header>
 
 <div class="workspace">
 <button class="sb-toggle" id="sb-toggle" onclick="toggleSidebar()" title="Retrair / expandir painel" aria-label="Retrair ou expandir painel"></button>
 <div class="sidebar">
+  <!-- celular: topo da gaveta (alça, seletores e legenda curta); escondido no computador -->
+  <div id="mob-peek" data-modo="outro">
+    <button type="button" class="mob-alca" id="mob-alca" aria-expanded="false" aria-label="Abrir painel"><span></span></button>
+    <div class="mob-linha" id="mob-linha-nut">
+      <label class="mob-campo"><span class="mob-rot" data-i18n="mobNut">Nutriente</span><select id="mob-col"></select></label>
+      <label class="mob-campo mob-prof" id="mob-prof-campo"><span class="mob-rot" data-i18n="mobProf">Profundidade</span><select id="mob-depth"></select></label>
+    </div>
+    <div class="mob-linha" id="mob-linha-rec">
+      <label class="mob-campo"><span class="mob-rot" data-i18n="mobIns">Insumo</span><select id="mob-insumo"></select></label>
+    </div>
+    <div class="mob-titulo" id="mob-titulo"></div>
+    <div class="mob-legenda" id="mob-legenda" hidden><div class="mob-leg-bar" id="mob-leg-bar"></div><div class="mob-leg-ticks" id="mob-leg-ticks"></div></div>
+    <button type="button" class="mob-dica" id="mob-dica" data-i18n="mobDica">Toque ou arraste para cima: legenda, estatísticas e PDF</button>
+  </div>
 
   <div class="lang-toggle" id="lang-toggle">
     <button class="lang-btn active" data-lang="pt">Português</button>
@@ -1287,6 +1358,7 @@ body.viewmode #sec-depth .compare-row .label{font-size:12px;color:var(--accent2)
     <button class="base-btn active" data-base="mapa">🗺 Mapa</button>
     <button class="base-btn" data-base="satelite">🛰 Satélite</button>
   </div>
+  <button type="button" id="mob-fit" aria-label="Reenquadrar as zonas" title="Reenquadrar as zonas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
 
   <!-- Busca por coordenadas (Item 9) - só aparece no modo Satélite (via CSS) -->
   <div class="coord-search" id="coord-search">
@@ -2353,6 +2425,7 @@ const I18N = {
   capaFundoT:'Mapa com fundo',capaFundo:'Imagem de satélite',capaContT:'Mapa sem fundo',capaCont:'Só o contorno das zonas',
   capaNadaT:'Sem mapa',capaNada:'Só a capa',phCapaTit:'Título da capa',phCapaData:'Data da capa',
   capaKicker:'Relatório de fertilidade do solo',capaTitPad:'Resultados das análises de solo por zonas de manejo',
+  mobNut:'Nutriente',mobProf:'Profundidade',mobIns:'Insumo',mobDica:'Toque ou arraste para cima: legenda, estatísticas e PDF',mobAbrir:'Abrir painel',mobFechar:'Fechar painel',mobPainel:'Painel',mobFit:'Reenquadrar as zonas',
   capaResp:'Responsável técnico',loadingCapa:'Montando a capa…',
   capaSemSat:'Não foi possível carregar a imagem de satélite. A capa saiu com o mapa sem fundo.',
   capaErro:'Não foi possível montar a capa. O relatório saiu sem ela.',
@@ -2400,6 +2473,7 @@ const I18N = {
   capaFundoT:'Mapa con fondo',capaFundo:'Imagen satelital',capaContT:'Mapa sin fondo',capaCont:'Solo el contorno de las zonas',
   capaNadaT:'Sin mapa',capaNada:'Solo la portada',phCapaTit:'Título de la portada',phCapaData:'Fecha de la portada',
   capaKicker:'Informe de fertilidad del suelo',capaTitPad:'Resultados de los análisis de suelo por zonas de manejo',
+  mobNut:'Nutriente',mobProf:'Profundidad',mobIns:'Insumo',mobDica:'Toque o deslice hacia arriba: leyenda, estadísticas y PDF',mobAbrir:'Abrir panel',mobFechar:'Cerrar panel',mobPainel:'Panel',mobFit:'Reencuadrar las zonas',
   capaResp:'Responsable técnico',loadingCapa:'Preparando la portada…',
   capaSemSat:'No fue posible cargar la imagen satelital. La portada salió con el mapa sin fondo.',
   capaErro:'No fue posible preparar la portada. El informe salió sin ella.',
@@ -4607,6 +4681,184 @@ function toggleSidebar(){
     if(S.compare && S.compare.map2) S.compare.map2.invalidateSize(true);
   }catch(e){} }, 250);
 }
+// ══ CELULAR (telas até 760 px): mapa em tela cheia e painel em gaveta ══
+// Tudo daqui para baixo só age com a tela estreita (_mobOn). No computador as peças
+// novas ficam escondidas pelo CSS e o enquadramento do mapa segue exatamente igual.
+function _mobOn(){ try{ return !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches); }catch(e){ return false; } }
+function _mobAberta(){ return document.body.classList.contains('mob-aberta'); }
+function _mobEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// alturas da gaveta: fechada = topo (alça + seletores + legenda curta); aberta = ~62% da tela
+function _mobAplicarAltura(){
+  if(!_mobOn()) return;
+  const ws=document.querySelector('.workspace'); const H=(ws&&ws.clientHeight)||window.innerHeight;
+  const peek=Math.max(80, Math.min(S._mobPeekH||190, H-120));
+  const aberta=Math.max(peek, Math.round(Math.min(H*0.62, H-150)));
+  const st=document.body.style;
+  st.setProperty('--mob-peek-h', peek+'px');
+  st.setProperty('--mob-aberta-h', aberta+'px');
+  st.setProperty('--mob-sheet-h', (_mobAberta()?aberta:peek)+'px');
+}
+// espaço livre em cima (botões de modo) e embaixo (gaveta) para o mapa enquadrar as zonas
+function _mobFolgas(){
+  const ms=document.getElementById('mode-switch'), mapEl=document.getElementById('map');
+  let topo=0; try{ if(ms && ms.offsetParent!==null && getComputedStyle(ms).display!=='none') topo=ms.offsetTop+ms.offsetHeight+6; }catch(e){}
+  let folha=parseFloat(getComputedStyle(document.body).getPropertyValue('--mob-sheet-h'))||0;
+  const h=(mapEl&&mapEl.clientHeight)||0;
+  if(h && topo+folha>h-80) folha=Math.max(0, h-80-topo);
+  return {topo, folha};
+}
+// no celular, todo enquadramento do mapa principal desconta a gaveta e os botões de modo
+// (fora do PDF). No computador a chamada segue sem nenhuma mudança.
+(function(){
+  if(typeof L==='undefined' || !L.Map || L.Map.prototype._mobFit) return;
+  const orig=L.Map.prototype.fitBounds;
+  L.Map.prototype._mobFit=orig;
+  L.Map.prototype.fitBounds=function(b,o){
+    if(this===S.map && !S.pdfMode && _mobOn()){
+      o=Object.assign({}, o||{});
+      const p=L.point(o.padding||[0,0]);
+      const tl=L.point(o.paddingTopLeft||p), br=L.point(o.paddingBottomRight||p);
+      const f=_mobFolgas();
+      o.paddingTopLeft=[tl.x, tl.y+f.topo]; o.paddingBottomRight=[br.x, br.y+f.folha];
+      delete o.padding;
+    }
+    return orig.call(this, b, o);
+  };
+})();
+// limites do que está no mapa agora (zonas do modo atual + talhões juntos)
+function _mobLimites(){
+  if(!S.map) return null;
+  let b=null;
+  const add=x=>{ try{ if(x && x.isValid && x.isValid()) b=b?b.extend(x):L.latLngBounds(x.getSouthWest(), x.getNorthEast()); }catch(e){} };
+  const lay=l=>{ try{ if(l && l.getBounds && S.map.hasLayer(l)) add(l.getBounds()); }catch(e){} };
+  const cl=document.body.classList;
+  if(cl.contains('mode-rec')) lay(S.rec && S.rec.layer);
+  if(cl.contains('mode-coleta') && S.coletaLayers){ lay(S.coletaLayers.zonas); lay(S.coletaLayers.pontos); }
+  if(!b) lay(S.layer);
+  (S.extras||[]).forEach(ex=>add(ex && ex.bounds));
+  if(!b){ try{ const p=S.modeloB && S.modeloB.perimetro; if(p) add(L.geoJSON(p).getBounds()); }catch(e){} }
+  return b;
+}
+function _mobEnquadrar(animar){
+  if(!_mobOn() || !S.map) return;
+  const b=_mobLimites(); if(!b) return;
+  try{ S.map.fitBounds(b, {padding:[16,16], animate:animar!==false}); }catch(e){}
+}
+// abre (true), fecha (false) ou alterna a gaveta; depois reenquadra as zonas na parte visível
+function _mobAlternar(abrir){
+  if(!_mobOn()) return;
+  const on=(abrir==null)?!_mobAberta():!!abrir;
+  if(on===_mobAberta()) return;
+  document.body.classList.toggle('mob-aberta', on);
+  const al=document.getElementById('mob-alca');
+  if(al){ al.setAttribute('aria-expanded', on?'true':'false'); al.setAttribute('aria-label', t(on?'mobFechar':'mobAbrir')); }
+  const sb=document.querySelector('.sidebar'); if(sb && !on) sb.scrollTop=0;
+  _mobAplicarAltura();
+  clearTimeout(S._mobFitT); S._mobFitT=setTimeout(()=>_mobEnquadrar(true), 280);
+}
+// copia as opções de um seletor do painel para o seletor do topo da gaveta
+function _mobCopiarOpcoes(src, dst){
+  if(!dst) return false;
+  const ops=src?[...src.options]:[];
+  const sig=ops.map(o=>o.value+'\u0001'+o.textContent).join('\u0002');
+  if(dst.dataset.sig!==sig){ dst.innerHTML=ops.map(o=>'<option value="'+_mobEsc(o.value)+'">'+_mobEsc(o.textContent)+'</option>').join(''); dst.dataset.sig=sig; }
+  if(src && dst.value!==src.value) dst.value=src.value;
+  return ops.length>0;
+}
+// mantém o topo da gaveta igual ao painel (nutriente, profundidade, insumo, legenda, talhão)
+function _mobSync(){
+  if(!_mobOn()) return;
+  const pk=document.getElementById('mob-peek'); if(!pk) return;
+  const cl=document.body.classList;
+  let modo=cl.contains('mode-rec')?'rec':((cl.contains('mode-coleta')||cl.contains('mode-sat'))?'outro':'nut');
+  const temNut=_mobCopiarOpcoes(document.getElementById('sel-col'), document.getElementById('mob-col'));
+  const si=document.getElementById('sel-insumo');
+  const temRec=_mobCopiarOpcoes(si, document.getElementById('mob-insumo')) && !(si && si.style.display==='none');
+  // profundidades: as mesmas células do painel (a troca é feita clicando nelas)
+  const md=document.getElementById('mob-depth'), mpc=document.getElementById('mob-prof-campo');
+  const cels=[...document.querySelectorAll('#depth-grid .depth-cell')].filter(c=>!c.classList.contains('disabled'));
+  const comparando=!!(S.compare && S.compare.on);
+  if(md && mpc){
+    const sec=document.getElementById('sec-depth');
+    const visivel=sec && sec.style.display!=='none';
+    if(cels.length>1 && visivel && !comparando){
+      const labs=cels.map(c=>((c.querySelector('.dlabel')||{}).textContent||'').trim());
+      const sig=labs.join('\u0002');
+      if(md.dataset.sig!==sig){ md.innerHTML=labs.map(l=>'<option value="'+_mobEsc(l)+'">'+_mobEsc(l)+'</option>').join(''); md.dataset.sig=sig; }
+      const at=cels.find(c=>c.classList.contains('active'));
+      if(at) md.value=((at.querySelector('.dlabel')||{}).textContent||'').trim();
+      mpc.hidden=false;
+    } else mpc.hidden=true;
+  }
+  if(modo==='nut' && !temNut) modo='outro';
+  if(modo==='rec' && !temRec) modo='outro';
+  pk.dataset.modo=modo;
+  const tit=document.getElementById('mob-titulo');
+  if(tit) tit.textContent=cl.contains('mode-coleta')?t('modoColeta'):cl.contains('mode-sat')?t('modoSatelite'):cl.contains('mode-rec')?t('modoRecomendacao'):t('mobPainel');
+  // legenda curta
+  const lg=document.getElementById('mob-legenda'), bar=document.getElementById('mob-leg-bar'), tk=document.getElementById('mob-leg-ticks');
+  let fundo='', ticks=[];
+  if(modo==='nut'){
+    const lb=document.getElementById('leg-bar'); fundo=lb?lb.style.background:'';
+    const sp=[...document.querySelectorAll('#leg-ticks span')].map(e=>e.textContent);
+    if(sp.length) ticks=sp.length>2?[sp[0], sp[Math.floor((sp.length-1)/2)], sp[sp.length-1]]:sp;
+  } else if(modo==='rec' && S.recScale && isFinite(S.recScale.mn) && isFinite(S.recScale.mx) && typeof PALS!=='undefined'){
+    fundo='linear-gradient(to right,'+[...PALS.rdylgn.c].reverse().join(',')+')';
+    const f=v=>{ try{ return recFmt(v); }catch(e){ return String(Math.round(v)); } };
+    ticks=[f(S.recScale.mn), f((S.recScale.mn+S.recScale.mx)/2), f(S.recScale.mx)+' kg/ha'];
+  }
+  if(lg){
+    if(fundo && ticks.length){ bar.style.background=fundo; tk.innerHTML=ticks.map(x=>'<span>'+_mobEsc(x)+'</span>').join(''); lg.hidden=false; }
+    else lg.hidden=true;
+  }
+  // talhão no cabeçalho (com vários talhões: "Lote 01 +7")
+  const mt=document.getElementById('mob-tal');
+  if(mt){ const nm=(S.linkData && S.linkData.talhao)||''; const n=(S.extras||[]).length; mt.textContent=nm?(nm+(n?' +'+n:'')):''; }
+  if(!_mobAberta()){
+    const novo=Math.ceil(pk.getBoundingClientRect().height), antes=S._mobPeekH||0;
+    S._mobPeekH=novo;
+    // o topo da gaveta mudou de altura (dados chegaram, trocou o modo): reenquadra as zonas
+    if(antes && Math.abs(novo-antes)>8){ clearTimeout(S._mobFitT); S._mobFitT=setTimeout(()=>_mobEnquadrar(false), 60); }
+  }
+  _mobAplicarAltura();
+}
+function _mobAgendar(){ if(!_mobOn() || S._mobRaf) return; S._mobRaf=requestAnimationFrame(()=>{ S._mobRaf=0; _mobSync(); }); }
+(function _mobIniciar(){
+  const pk=document.getElementById('mob-peek'); if(!pk) return;
+  const al=document.getElementById('mob-alca'), dica=document.getElementById('mob-dica'), fit=document.getElementById('mob-fit');
+  if(al) al.addEventListener('click', ()=>_mobAlternar());
+  if(dica) dica.addEventListener('click', ()=>_mobAlternar(true));
+  if(fit) fit.addEventListener('click', ()=>_mobEnquadrar(true));
+  // arrastar a alça: para cima abre, para baixo fecha
+  let y0=null;
+  pk.addEventListener('touchstart', e=>{ if(e.target.closest('select')){ y0=null; return; } y0=e.touches[0].clientY; }, {passive:true});
+  pk.addEventListener('touchend', e=>{ if(y0==null) return; const dy=e.changedTouches[0].clientY-y0; y0=null; if(dy<-30) _mobAlternar(true); else if(dy>30) _mobAlternar(false); }, {passive:true});
+  // os seletores do topo usam os controles do painel (mesma lógica de sempre)
+  const mc=document.getElementById('mob-col'), mi=document.getElementById('mob-insumo'), md=document.getElementById('mob-depth');
+  if(mc) mc.addEventListener('change', ()=>{ const s=document.getElementById('sel-col'); if(s && s.value!==mc.value){ s.value=mc.value; s.dispatchEvent(new Event('change')); } _mobAgendar(); });
+  if(mi) mi.addEventListener('change', ()=>{ const s=document.getElementById('sel-insumo'); if(s && s.value!==mi.value){ s.value=mi.value; s.dispatchEvent(new Event('change')); } _mobAgendar(); });
+  if(md) md.addEventListener('change', ()=>{
+    const c=[...document.querySelectorAll('#depth-grid .depth-cell')].find(x=>((x.querySelector('.dlabel')||{}).textContent||'').trim()===md.value);
+    if(c && !c.classList.contains('active')) c.click();
+    _mobAgendar();
+  });
+  ['sel-col','sel-insumo'].forEach(id=>{ const e=document.getElementById(id); if(e) e.addEventListener('change', _mobAgendar); });
+  // quando o painel muda (opções, profundidade, legenda, modo), o topo da gaveta acompanha
+  if(typeof MutationObserver!=='undefined'){
+    const mo=new MutationObserver(_mobAgendar);
+    [['sel-col',{childList:true}],['sel-insumo',{childList:true,attributes:true,attributeFilter:['style']}],['depth-grid',{childList:true,subtree:true,attributes:true,attributeFilter:['class']}],
+     ['sec-depth',{attributes:true,attributeFilter:['style']}],['leg-ticks',{childList:true}],['rec-leg',{childList:true,subtree:true}]].forEach(([id,cfg])=>{ const e=document.getElementById(id); if(e) mo.observe(e,cfg); });
+    mo.observe(document.body,{attributes:true,attributeFilter:['class']});
+  }
+  // entrar e sair do tamanho de celular (girar a tela, redimensionar a janela)
+  try{
+    const mq=window.matchMedia && window.matchMedia('(max-width: 760px)');
+    const troca=()=>{ if(mq.matches){ _mobSync(); setTimeout(()=>_mobEnquadrar(false), 60); } else { document.body.classList.remove('mob-aberta'); } };
+    if(mq){ if(mq.addEventListener) mq.addEventListener('change', troca); else if(mq.addListener) mq.addListener(troca); }
+  }catch(e){}
+  window.addEventListener('resize', ()=>{ if(_mobOn()) _mobAplicarAltura(); });
+  if(_mobOn()) _mobSync();
+})();
 // monta o tooltip com as informações do shape da zona
 function infoZonaColeta(props){
   props=props||{};
