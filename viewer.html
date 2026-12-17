@@ -2767,8 +2767,8 @@ function applyActiveDepth(){
   const cjSel=document.getElementById('sel-csvf');
   cjSel.innerHTML=S.csvFields.map(f=>`<option value="${f}">${f}</option>`).join('');
   cjSel.value=S.csvFields.includes(S.joinCsv)?S.joinCsv:(S.joinCsv=S.csvFields[0]);
-  // numeric color columns (exclude join + depth + área em ha)
-  let numCols=S.csvFields.filter(f=>f!==S.joinCsv&&f!==S.depthCol&&!_isAreaCol(f)&&rows.some(r=>typeof r[f]==='number'));
+  // numeric color columns (exclude join + depth + área + identificação de zona etc.)
+  let numCols=S.csvFields.filter(f=>f!==S.joinCsv&&f!==S.depthCol&&!_isNaoNutriente(f)&&rows.some(r=>typeof r[f]==='number'));
   // Relatório B: o seletor de nutrientes vai só até o último Enxofre (insumos ficam na Recomendação)
   if(S.modeloB&&S.modeloB.on){ const li=_lastEnxofreIdx(S.csvFields); if(li>=0){ const ok=new Set(S.csvFields.slice(0,li+1)); numCols=numCols.filter(c=>ok.has(c)); } }
   // Relatório PADRÃO (planilha única): nutrientes só até a coluna divisória; o que vem
@@ -3614,7 +3614,8 @@ document.getElementById('btn-pdf').addEventListener('click',()=>{
   if(!S.geoData||!S.colorCol){toast('Carregue os dados primeiro','wrn');return;}
   if(S.modeloB && S.modeloB.on){ openMbModal(); return; }
   const rows=getActiveRows();
-  let numCols=S.csvFields.filter(f=>f!==S.joinCsv&&f!==S.depthCol&&rows.some(r=>typeof r[f]==='number'));
+  // mesma regra do seletor do mapa: área, ZG/Zona, ID etc. não são nutrientes
+  let numCols=S.csvFields.filter(f=>f!==S.joinCsv&&f!==S.depthCol&&!_isNaoNutriente(f)&&rows.some(r=>typeof r[f]==='number'));
   // Padrão com planilha única: o que está à DIREITA da coluna divisória é recomendação
   // (KCl, Calcário, Gesso…) e não deve aparecer na lista de nutrientes do PDF.
   try{
@@ -13737,6 +13738,23 @@ function _isAreaCol(f){
   if(/^area.*(ha|hectares?)$/.test(kn)) return true;
   return false;
 }
+// colunas da planilha que NÃO são nutrientes: ficam fora do seletor de nutriente do mapa
+// e da lista "Nutrientes a imprimir" do PDF. Área (todas as de _isAreaCol e qualquer
+// "Área…"), identificação de zona/amostra (ZG, Zona, Zona de manejo, ID, Código, Nº…),
+// talhão/fazenda e coordenadas. "Areia" (textura) e "N" (nitrogênio) continuam nutrientes.
+function _isNaoNutriente(f){
+  if(_isAreaCol(f)) return true;
+  const bruto=String(f==null?'':f).trim();
+  if(/^n\s*[º°o]\.?$/i.test(bruto)) return true;                 // "Nº", "N°", "No."
+  const kn=_normColArea(f);
+  if(!kn) return false;
+  if(/^area/.test(kn)) return true;                               // "Área (m²)", "Área total"…
+  if(/^(zona|zone|zg)/.test(kn)) return true;                     // "ZG", "ZG_ID", "Zona", "Zona de manejo", "Zone"…
+  if(/^(zm|mz|id|fid|gid|oid|objectid|cod|codigo|num|numero|nr|ordem|seq|sequencia|amostra|amostras|ponto|pontos|laudo|protocolo|talhao|gleba|lote|fazenda|produtor|cliente|lat|lon|long|latitude|longitude|x|y|utmx|utmy|coordx|coordy|perimetro)$/.test(kn)) return true;
+  if(/^(id|cod|codigo|n|num|numero|nr)(zona|zone|zg|amostra|ponto|laudo|talhao)$/.test(kn)) return true;   // "ID Zona", "Nº amostra", "Cód. talhão"
+  if(/^(amostra|ponto|laudo|talhao)(id|cod|codigo|n|num|numero|nr)$/.test(kn)) return true;              // "Amostra nº", "Ponto ID"
+  return false;
+}
 
 // normaliza valor de zona: extrai só dígitos e remove zeros à esquerda
 // "ZG 01" → "1" | "ZONA 02" → "2" | "ID 015" → "15" | 01 → "1"
@@ -14098,7 +14116,21 @@ async function buildExtras(allTokens){
           recInsumoCols=detectInsumoCols(recFields, recRows);
         }
       }catch(e){}
-      return { nome, ex:{ nome, token:tok, geo, joinGeo:_zoneField(geo.features&&geo.features[0]&&geo.features[0].properties), rows, fields, sheetZone, depthCol, coleta, hasColeta: !!(coleta.raster||coleta.pontos||coleta.zonas), bounds, _nut:null, _empty:null, _cmpL:null, _cmpR:null, _zonaLabels:[], _valLabels:[], rec:{rows:recRows,fields:recFields,zone:recZone,insumoCols:recInsumoCols,url:recUrl,_layer:null,_dirty:false} } };
+      // Relatório PADRÃO sem planilha de recomendação enviada: a recomendação vem da planilha
+      // única do próprio talhão (colunas à direita da coluna vazia) — mesma regra do talhão
+      // principal (_deriveRecPadraoPorDivisor). No Modelo B quem decide é _mbEnsureExtraRec.
+      let recDoDivisor=false;
+      if(!recUrl && !recRows.length && !(S.modeloB && S.modeloB.on)){
+        try{
+          const corte=_cortarRecPorDivisor(fields, rows);
+          if(corte){
+            const rf=corte.fields.filter((c,i)=>i===0 || c!==depthCol);
+            recFields=rf; recRows=corte.rows.map(r=>{ const o={}; rf.forEach(c=>{ o[c]=r[c]; }); return o; });
+            recZone=rf[0]; recInsumoCols=detectInsumoCols(recFields, recRows); recDoDivisor=true;
+          }
+        }catch(e){}
+      }
+      return { nome, ex:{ nome, token:tok, geo, joinGeo:_zoneField(geo.features&&geo.features[0]&&geo.features[0].properties), rows, fields, sheetZone, depthCol, coleta, hasColeta: !!(coleta.raster||coleta.pontos||coleta.zonas), bounds, _nut:null, _empty:null, _cmpL:null, _cmpR:null, _zonaLabels:[], _valLabels:[], rec:{rows:recRows,fields:recFields,zone:recZone,insumoCols:recInsumoCols,url:recUrl,_layer:null,_dirty:false,_fromDivisor:recDoDivisor} } };
     }catch(e){ return null; }
   }
   // carrega TODOS os talhões em paralelo (muito mais rápido que em série)
@@ -14253,7 +14285,9 @@ function _mbEnsureExtraRec(ex){
   if(!(S.modeloB && S.modeloB.on)) return;
   if(!ex || !ex.rec) return;
   if(ex.rec._fromNutri) return;                        // já derivado
-  if(ex.rec.rows && ex.rec.rows.length) return;        // já tem planilha de recomendação própria
+  if(ex.rec.rows && ex.rec.rows.length && !ex.rec._fromDivisor) return;        // já tem planilha de recomendação própria
+  // a regra da coluna vazia é só do Padrão: no Modelo B vale o último Enxofre (igual ao principal)
+  if(ex.rec._fromDivisor){ ex.rec.rows=[]; ex.rec.fields=[]; ex.rec.insumoCols=[]; ex.rec._fromDivisor=false; }
   const fields=ex.fields||[], rows=ex.rows||[];
   if(!fields.length || !rows.length) return;
   const li=_lastEnxofreIdx(fields); if(li<0) return;
